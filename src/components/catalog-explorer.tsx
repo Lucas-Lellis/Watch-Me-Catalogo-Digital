@@ -413,8 +413,8 @@ export function CatalogExplorer({
                     handleClearSearch();
                   }
                 }}
-                placeholder="Buscar filmes, séries, jogos, livros ou pessoas..."
-                aria-label="Buscar filmes, séries, jogos, livros ou pessoas"
+                placeholder="Buscar filmes, livros, jogos ou pessoas..."
+                aria-label="Buscar filmes, livros, jogos ou pessoas"
                 className="h-12 w-full rounded-2xl border border-white/15 bg-white/10 pr-28 pl-10 text-sm text-white placeholder:text-slate-300/80 backdrop-blur-md transition focus:border-sky-400 focus:bg-white/15 focus:outline-none"
               />
               {quickQuery ? (

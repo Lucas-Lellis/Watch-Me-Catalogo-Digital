@@ -44,7 +44,7 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
   return (
     <Link
       href={href}
-      className={`media-card media-card-interactive shimmer-top ${shimmerClass} group flex flex-col overflow-hidden rounded-2xl`}
+      className={`media-card media-card-interactive shimmer-top ${shimmerClass} group flex flex-col overflow-hidden rounded-[20px]`}
     >
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-[var(--surface-subtle)]">
         {item.posterUrl ? (
@@ -52,7 +52,7 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
             src={item.posterUrl}
             alt={item.title}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
@@ -60,7 +60,8 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
           </div>
         )}
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/10" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/92 via-black/40 to-transparent" />
 
         {item.rating !== null ? (
           <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-black/75 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.35)] backdrop-blur-md">

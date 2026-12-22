@@ -48,7 +48,7 @@ export function AppNav() {
           <div className="flex items-center gap-2">
             <nav
               aria-label="Navegação principal"
-              className="hidden items-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/80 p-1 backdrop-blur-md sm:flex"
+              className="hidden items-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/75 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl sm:flex"
             >
               {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
                 const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -57,10 +57,10 @@ export function AppNav() {
                     key={href}
                     href={href}
                     aria-current={active ? "page" : undefined}
-                    className={`flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-all ${
+                    className={`flex h-8 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                       active
-                        ? "bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-[0_4px_14px_rgba(37,99,235,0.36)] ring-1 ring-white/20"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--surface-card)]/80 hover:text-[var(--text-primary)]"
+                        ? "bg-gradient-to-r from-[#2563EB] via-[#1D4ED8] to-[#5B21B6] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_6px_16px_-4px_rgba(37,99,235,0.52)]"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--surface-card)]/85 hover:text-[var(--text-primary)]"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -101,10 +101,10 @@ export function AppNav() {
         </div>
       </header>
 
-      {/* Bottom Tab Bar Mobile */}
+      {/* Bottom Tab Bar flutuante Mobile */}
       <nav
         aria-label="Navegação móvel"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden"
+        className="fixed inset-x-3 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-30 rounded-2xl border border-[var(--border-subtle)] px-1.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_38px_-10px_rgba(15,23,42,0.38)] backdrop-blur-xl sm:hidden"
         style={{ backgroundColor: "var(--surface-header)" }}
       >
         <div className="mx-auto grid max-w-md grid-cols-2 gap-1">
@@ -115,12 +115,18 @@ export function AppNav() {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition ${
+                className={`relative flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-all duration-150 active:scale-95 ${
                   active
-                    ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)]"
-                    : "text-[var(--text-muted)]"
+                    ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
                 }`}
               >
+                {active ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0.5 h-[2.5px] w-8 rounded-full bg-gradient-to-r from-[#2563EB] to-[#800080]"
+                  />
+                ) : null}
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 <span>{shortLabel ?? label}</span>
               </Link>
