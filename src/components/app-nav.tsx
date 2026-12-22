@@ -7,7 +7,6 @@ import {
   Compass,
   LogIn,
   Moon,
-  Search,
   Sun,
   User,
 } from "lucide-react";
@@ -15,7 +14,6 @@ import { useApp } from "@/components/app-providers";
 
 const NAV_ITEMS = [
   { href: "/", label: "Explorar", icon: Compass },
-  { href: "/buscar", label: "Buscar", icon: Search },
   { href: "/perfil", label: "Diário & Listas", shortLabel: "Diário", icon: Bookmark },
 ];
 
@@ -109,7 +107,7 @@ export function AppNav() {
         className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden"
         style={{ backgroundColor: "var(--surface-header)" }}
       >
-        <div className="mx-auto grid max-w-md grid-cols-3 gap-1">
+        <div className="mx-auto grid max-w-md grid-cols-2 gap-1">
           {NAV_ITEMS.map(({ href, label, shortLabel, icon: Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (

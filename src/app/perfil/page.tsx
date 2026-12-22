@@ -150,7 +150,6 @@ export default function ProfilePage() {
               {user.name.charAt(0).toUpperCase()}
             </span>
             <div>
-              <p className="font-mono text-xs text-slate-300">@{user.username}</p>
               <h1 className="font-display text-2xl font-extrabold text-white">
                 {user.name}
               </h1>

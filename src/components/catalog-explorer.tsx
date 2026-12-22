@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   BookOpen,
   Calendar,
@@ -102,6 +101,27 @@ const MOVIE_GENRE_PILLS = [
 
 const TV_GENRE_PILLS = MOVIE_GENRE_PILLS;
 
+interface SearchResults {
+  movies: UnifiedMediaItem[];
+  tv: UnifiedMediaItem[];
+  games: UnifiedMediaItem[];
+  books: UnifiedMediaItem[];
+  people: UnifiedMediaItem[];
+  total: number;
+}
+
+const SEARCH_SECTIONS: Array<{
+  key: keyof Omit<SearchResults, "total">;
+  label: string;
+  icon: typeof Film;
+}> = [
+  { key: "movies", label: "Filmes", icon: Film },
+  { key: "tv", label: "Séries", icon: Tv },
+  { key: "games", label: "Jogos", icon: Gamepad2 },
+  { key: "books", label: "Livros", icon: BookOpen },
+  { key: "people", label: "Pessoas", icon: Users },
+];
+
 interface CatalogExplorerProps {
   initialItems: UnifiedMediaItem[];
   initialHasMore: boolean;
@@ -113,7 +133,6 @@ export function CatalogExplorer({
   initialHasMore,
   initialLiveSource,
 }: CatalogExplorerProps) {
-  const router = useRouter();
   const [category, setCategory] = useState<CatalogCategory>("movie");
   const [ranking, setRanking] = useState<RankingKind>("top_rated");
   const [genreFilter, setGenreFilter] = useState<string>("Todos");
@@ -125,6 +144,9 @@ export function CatalogExplorer({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [quickQuery, setQuickQuery] = useState("");
+  const [activeSearchQuery, setActiveSearchQuery] = useState("");
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchResults, setSearchResults] = useState<SearchResults | null>(null);
   const [openMenu, setOpenMenu] = useState<"year" | "genre" | null>(null);
   const filterBarRef = useRef<HTMLDivElement | null>(null);
   const isFirstRender = useRef(true);
@@ -295,6 +317,9 @@ export function CatalogExplorer({
   }
 
   function handleCategoryChange(nextCat: CatalogCategory) {
+    setActiveSearchQuery("");
+    setSearchResults(null);
+    setQuickQuery("");
     setCategory(nextCat);
     setGenreFilter("Todos");
     setYearFilter("all");
@@ -305,11 +330,31 @@ export function CatalogExplorer({
     setYearFilter("all");
   }
 
-  function handleSearchSubmit(e: React.FormEvent) {
+  function handleClearSearch() {
+    setQuickQuery("");
+    setActiveSearchQuery("");
+    setSearchResults(null);
+    setSearchLoading(false);
+  }
+
+  async function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     const q = quickQuery.trim();
-    if (!q) return;
-    router.push(`/buscar?q=${encodeURIComponent(q)}`);
+    if (!q) {
+      handleClearSearch();
+      return;
+    }
+    setActiveSearchQuery(q);
+    setSearchLoading(true);
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+      if (res.ok) {
+        const data = (await res.json()) as SearchResults;
+        setSearchResults(data);
+      }
+    } finally {
+      setSearchLoading(false);
+    }
   }
 
   const genrePills =
@@ -361,11 +406,27 @@ export function CatalogExplorer({
               <input
                 type="text"
                 value={quickQuery}
-                onChange={(e) => setQuickQuery(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setQuickQuery(val);
+                  if (!val.trim() && activeSearchQuery) {
+                    handleClearSearch();
+                  }
+                }}
                 placeholder="Buscar filmes, séries, jogos, livros ou pessoas..."
                 aria-label="Buscar filmes, séries, jogos, livros ou pessoas"
-                className="h-12 w-full rounded-2xl border border-white/15 bg-white/10 pr-24 pl-10 text-sm text-white placeholder:text-slate-300/80 backdrop-blur-md transition focus:border-sky-400 focus:bg-white/15 focus:outline-none"
+                className="h-12 w-full rounded-2xl border border-white/15 bg-white/10 pr-28 pl-10 text-sm text-white placeholder:text-slate-300/80 backdrop-blur-md transition focus:border-sky-400 focus:bg-white/15 focus:outline-none"
               />
+              {quickQuery ? (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  aria-label="Limpar busca"
+                  className="absolute top-1/2 right-21 -translate-y-1/2 rounded-lg p-1 text-slate-300 transition hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ) : null}
               <button
                 type="submit"
                 className="absolute top-1.5 right-1.5 h-9 rounded-xl bg-gradient-to-b from-[#3B82F6] to-[#2563EB] px-4 text-xs font-bold text-white shadow-[0_4px_14px_rgba(37,99,235,0.45)] transition hover:brightness-110 cursor-pointer"
@@ -377,7 +438,78 @@ export function CatalogExplorer({
         </div>
       </section>
 
-      {/* Navegação de Categorias + Ranking */}
+      {/* Resultados da Busca Unificada (inline no Explorar) */}
+      {activeSearchQuery ? (
+        <section aria-label="Resultados da busca" className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
+                Resultados para &ldquo;{activeSearchQuery}&rdquo;
+              </h2>
+              {searchResults ? (
+                <p className="text-xs text-[var(--text-muted)]">
+                  {searchResults.total} {searchResults.total === 1 ? "resultado encontrado" : "resultados encontrados"}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[var(--accent-primary-border)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              Limpar busca
+            </button>
+          </div>
+
+          {searchLoading ? (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="aspect-[2/3] animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]"
+                />
+              ))}
+            </div>
+          ) : searchResults && searchResults.total === 0 ? (
+            <div className="media-card rounded-3xl p-10 text-center">
+              <p className="font-display text-base font-bold text-[var(--text-primary)]">
+                Nenhum resultado encontrado para &ldquo;{activeSearchQuery}&rdquo;.
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Tente buscar com outro termo ou volte para o catálogo.
+              </p>
+            </div>
+          ) : searchResults ? (
+            <div className="space-y-8">
+              {SEARCH_SECTIONS.map(({ key, label, icon: Icon }) => {
+                const list = searchResults[key];
+                if (!list.length) return null;
+                return (
+                  <div key={key} className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Icon className="h-4 w-4 text-[var(--accent-primary-text)]" aria-hidden="true" />
+                      <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+                        {label}
+                      </h3>
+                      <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--text-muted)]">
+                        {list.length}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                      {list.map((item) => (
+                        <MediaCard key={`${item.mediaType}:${item.externalId}`} item={item} />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+        </section>
+      ) : (
+        <>
+          {/* Navegação de Categorias + Ranking */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div
           role="tablist"
@@ -692,6 +824,8 @@ export function CatalogExplorer({
               </button>
             </div>
           ) : null}
+        </>
+      )}
         </>
       )}
     </main>
