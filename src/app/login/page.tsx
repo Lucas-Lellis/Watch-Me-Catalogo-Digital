@@ -139,7 +139,7 @@ export default function LoginPage() {
         : `Bem-vindo, ${userObj.name}!`,
       "success"
     );
-    router.push("/perfil");
+    router.replace("/");
     router.refresh();
   }
 
