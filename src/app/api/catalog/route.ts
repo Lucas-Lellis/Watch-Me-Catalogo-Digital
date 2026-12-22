@@ -30,5 +30,12 @@ export async function GET(req: Request) {
     genre,
     year
   );
-  return NextResponse.json({ items, hasMore, page, category, ranking, liveSource });
+  return NextResponse.json(
+    { items, hasMore, page, category, ranking, liveSource },
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+      },
+    }
+  );
 }

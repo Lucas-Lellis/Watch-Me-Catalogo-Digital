@@ -128,6 +128,23 @@ export function CatalogExplorer({
   const [openMenu, setOpenMenu] = useState<"year" | "genre" | null>(null);
   const filterBarRef = useRef<HTMLDivElement | null>(null);
   const isFirstRender = useRef(true);
+  const cacheRef = useRef<
+    Map<
+      string,
+      { items: UnifiedMediaItem[]; hasMore: boolean; liveSource: boolean }
+    >
+  >(
+    new Map([
+      [
+        "movie|top_rated|Todos|all",
+        {
+          items: initialItems,
+          hasMore: initialHasMore,
+          liveSource: initialLiveSource,
+        },
+      ],
+    ])
+  );
 
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
@@ -149,12 +166,61 @@ export function CatalogExplorer({
     };
   }, []);
 
+  // Prefetch silencioso das demais categorias em segundo plano para troca instantânea (0ms)
+  useEffect(() => {
+    const categoriesToWarm: CatalogCategory[] = ["tv", "game", "book", "actor", "director"];
+    const timer = window.setTimeout(() => {
+      for (const cat of categoriesToWarm) {
+        const key = `${cat}|top_rated|Todos|all`;
+        if (cacheRef.current.has(key)) continue;
+        const params = new URLSearchParams({
+          category: cat,
+          ranking: "top_rated",
+          page: "1",
+        });
+        fetch(`/api/catalog?${params.toString()}`)
+          .then((res) => (res.ok ? res.json() : null))
+          .then(
+            (
+              data: {
+                items?: UnifiedMediaItem[];
+                hasMore?: boolean;
+                liveSource?: boolean;
+              } | null
+            ) => {
+              if (data?.items) {
+                cacheRef.current.set(key, {
+                  items: data.items,
+                  hasMore: Boolean(data.hasMore),
+                  liveSource: Boolean(data.liveSource),
+                });
+              }
+            }
+          )
+          .catch(() => {});
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
-    let active = true;
+
+    const cacheKey = `${category}|${ranking}|${genreFilter}|${yearFilter}`;
+    const cached = cacheRef.current.get(cacheKey);
+    if (cached) {
+      setItems(cached.items);
+      setHasMore(cached.hasMore);
+      setLiveSource(cached.liveSource);
+      setPage(1);
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
     const load = async () => {
       setLoading(true);
       setPage(1);
@@ -166,25 +232,33 @@ export function CatalogExplorer({
         });
         if (genreFilter !== "Todos") params.set("genre", genreFilter);
         if (yearFilter !== "all") params.set("year", yearFilter);
-        const res = await fetch(`/api/catalog?${params.toString()}`);
+        const res = await fetch(`/api/catalog?${params.toString()}`, {
+          signal: controller.signal,
+        });
         if (!res.ok) return;
         const data = (await res.json()) as {
           items: UnifiedMediaItem[];
           hasMore: boolean;
           liveSource: boolean;
         };
-        if (active) {
-          setItems(data.items ?? []);
-          setHasMore(Boolean(data.hasMore));
-          setLiveSource(Boolean(data.liveSource));
-        }
+        const entry = {
+          items: data.items ?? [],
+          hasMore: Boolean(data.hasMore),
+          liveSource: Boolean(data.liveSource),
+        };
+        cacheRef.current.set(cacheKey, entry);
+        setItems(entry.items);
+        setHasMore(entry.hasMore);
+        setLiveSource(entry.liveSource);
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
       } finally {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     void load();
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [category, ranking, genreFilter, yearFilter]);
 

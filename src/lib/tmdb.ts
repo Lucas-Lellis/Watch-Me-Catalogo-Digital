@@ -327,7 +327,7 @@ export async function getTmdbPeople(
     }
 
     const creditsList = await Promise.all(
-      moviesData.results.map(async (movie) => {
+      moviesData.results.slice(0, 16).map(async (movie) => {
         const credits = await tmdbFetch<{
           crew?: Array<{
             id: number;
