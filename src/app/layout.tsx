@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Instrument_Sans, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { AppProviders } from "@/components/app-providers";
 import { AppNav } from "@/components/app-nav";
+import { PwaRegister } from "@/components/pwa-register";
 import "./globals.css";
 
 const instrumentSans = Instrument_Sans({
@@ -32,8 +33,14 @@ export const metadata: Metadata = {
   description:
     "Catálogo unificado estilo JustWatch + Diário estilo Letterboxd para Filmes, Séries, Jogos, Atores e Diretores.",
   manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Watch Me",
+  },
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/icon.svg", type: "image/svg+xml" }],
   },
 };
 
@@ -71,6 +78,7 @@ export default function RootLayout({
         <AppProviders>
           <AppNav />
           <div className="pb-24 sm:pb-12">{children}</div>
+          <PwaRegister />
         </AppProviders>
       </body>
     </html>
