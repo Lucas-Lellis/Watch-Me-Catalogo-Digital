@@ -5,6 +5,12 @@ import { LogDrawer } from "@/components/log-drawer";
 import { MediaCard } from "@/components/media-card";
 import { getTmdbPersonDetail } from "@/lib/tmdb";
 
+function formatBirthdayBr(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!match) return iso;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
 export default async function PersonDetailPage({
   params,
 }: {
@@ -24,7 +30,7 @@ export default async function PersonDetailPage({
         Voltar ao catálogo
       </Link>
 
-      <section className="media-hero rounded-3xl p-5 text-white sm:p-7">
+      <section className="media-hero rounded-[20px] p-5 text-white sm:p-7">
         <div className="relative z-10 flex flex-col gap-6 sm:flex-row">
           {person.profileUrl ? (
             <img
@@ -47,9 +53,9 @@ export default async function PersonDetailPage({
             </h1>
             <div className="flex flex-wrap gap-3 text-xs text-slate-300">
               {person.birthday ? (
-                <span className="inline-flex items-center gap-1 font-mono">
+                <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                   <Calendar className="h-3.5 w-3.5" />
-                  {person.birthday}
+                  {formatBirthdayBr(person.birthday)}
                 </span>
               ) : null}
               {person.placeOfBirth ? (
@@ -86,7 +92,7 @@ export default async function PersonDetailPage({
           )}
         </section>
 
-        <div>
+        <div className="lg:sticky lg:top-20 lg:self-start">
           <LogDrawer
             mediaType="person"
             externalId={person.externalId}

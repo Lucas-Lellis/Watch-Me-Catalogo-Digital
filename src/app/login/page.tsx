@@ -475,7 +475,13 @@ export default function LoginPage() {
         {!unlockingProfile && !loadingProfiles ? (
           <>
             <section aria-label="Perfis cadastrados">
-              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 landscape:grid-cols-3">
+              <div
+                className={
+                  profiles.length <= 1
+                    ? "mx-auto grid max-w-sm grid-cols-2 gap-3.5 sm:gap-4"
+                    : "grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 landscape:grid-cols-3"
+                }
+              >
                 {profiles.map((p) => {
                   const initials = getInitials(p.name || p.username);
                   const color = p.avatarColor || "#2563EB";

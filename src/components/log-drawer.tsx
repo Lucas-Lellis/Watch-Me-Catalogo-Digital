@@ -200,7 +200,7 @@ export function LogDrawer({
                   {rating !== null ? `${rating.toFixed(1)} / 5.0` : "Sem nota"}
                 </span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-5 gap-1.5">
                 {RATING_STEPS.map((val) => {
                   const active = rating === val;
                   return (
@@ -208,7 +208,7 @@ export function LogDrawer({
                       key={val}
                       type="button"
                       onClick={() => setRating(active ? null : val)}
-                      className={`inline-flex h-8 min-w-[44px] items-center justify-center gap-0.5 rounded-lg border font-mono text-xs font-bold tabular-nums transition cursor-pointer ${
+                      className={`inline-flex h-9 items-center justify-center gap-0.5 rounded-lg border font-mono text-xs font-bold tabular-nums transition cursor-pointer ${
                         active
                           ? "border-[var(--status-success-border)] bg-[var(--status-success-soft)] text-[var(--status-success-text)]"
                           : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"

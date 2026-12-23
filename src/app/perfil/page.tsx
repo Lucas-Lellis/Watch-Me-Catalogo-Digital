@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Bookmark,
+  CheckCircle2,
   Heart,
   ListPlus,
   LogIn,
@@ -140,7 +142,7 @@ export default function ProfilePage() {
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 pt-5 sm:px-6">
       {/* Hero do Perfil */}
-      <section className="media-hero rounded-3xl p-5 text-white sm:p-7">
+      <section className="media-hero rounded-[20px] p-5 text-white sm:p-7">
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <span
@@ -169,27 +171,55 @@ export default function ProfilePage() {
 
       {/* KPIs do Diário */}
       <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-        <div className="media-card shimmer-top shimmer-emerald rounded-2xl p-4">
-          <p className="text-xs font-semibold text-[var(--text-muted)]">Concluídos</p>
-          <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
+        <div className="media-card shimmer-top shimmer-emerald flex flex-col justify-between gap-2 rounded-2xl p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-bold tracking-wider text-[var(--text-muted)] uppercase">
+              Concluídos
+            </p>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-soft)] text-[var(--status-success-text)]">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="font-mono text-2xl font-extrabold leading-none tabular-nums text-[var(--text-primary)]">
             {completedCount}
           </p>
         </div>
-        <div className="media-card shimmer-top shimmer-purple rounded-2xl p-4">
-          <p className="text-xs font-semibold text-[var(--accent-purple-text)]">Favoritos</p>
-          <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
+        <div className="media-card shimmer-top shimmer-purple flex flex-col justify-between gap-2 rounded-2xl p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-bold tracking-wider text-[var(--text-muted)] uppercase">
+              Favoritos
+            </p>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--accent-purple-border)] bg-[var(--accent-purple-soft)] text-[var(--accent-purple-text)]">
+              <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="font-mono text-2xl font-extrabold leading-none tabular-nums text-[var(--text-primary)]">
             {favoritesCount}
           </p>
         </div>
-        <div className="media-card shimmer-top shimmer-blue rounded-2xl p-4">
-          <p className="text-xs font-semibold text-[var(--text-muted)]">Quero Ver/Jogar</p>
-          <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
+        <div className="media-card shimmer-top shimmer-blue flex flex-col justify-between gap-2 rounded-2xl p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-bold tracking-wider text-[var(--text-muted)] uppercase">
+              Quero Ver/Jogar
+            </p>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)]">
+              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="font-mono text-2xl font-extrabold leading-none tabular-nums text-[var(--text-primary)]">
             {backlogCount}
           </p>
         </div>
-        <div className="media-card shimmer-top shimmer-blue rounded-2xl p-4">
-          <p className="text-xs font-semibold text-[var(--text-muted)]">Listas</p>
-          <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
+        <div className="media-card shimmer-top shimmer-blue flex flex-col justify-between gap-2 rounded-2xl p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-bold tracking-wider text-[var(--text-muted)] uppercase">
+              Listas
+            </p>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)]">
+              <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="font-mono text-2xl font-extrabold leading-none tabular-nums text-[var(--text-primary)]">
             {lists.length}
           </p>
         </div>
@@ -285,22 +315,40 @@ export default function ProfilePage() {
             </h2>
           </div>
 
-          <form onSubmit={handleCreateList} className="mt-4 space-y-2.5">
-            <input
-              type="text"
-              value={newListTitle}
-              onChange={(e) => setNewListTitle(e.target.value)}
-              placeholder="Nome da lista (ex: Melhores Sci-Fi)"
-              required
-              className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
-            />
-            <input
-              type="text"
-              value={newListDesc}
-              onChange={(e) => setNewListDesc(e.target.value)}
-              placeholder="Descrição curta (opcional)"
-              className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
-            />
+          <form onSubmit={handleCreateList} className="mt-4 space-y-3">
+            <div className="space-y-1">
+              <label
+                htmlFor="new-list-title"
+                className="block text-[11px] font-bold tracking-wider text-[var(--text-muted)] uppercase"
+              >
+                Nome da lista
+              </label>
+              <input
+                id="new-list-title"
+                type="text"
+                value={newListTitle}
+                onChange={(e) => setNewListTitle(e.target.value)}
+                placeholder="Ex: Melhores Sci-Fi"
+                required
+                className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              />
+            </div>
+            <div className="space-y-1">
+              <label
+                htmlFor="new-list-desc"
+                className="block text-[11px] font-bold tracking-wider text-[var(--text-muted)] uppercase"
+              >
+                Descrição (opcional)
+              </label>
+              <input
+                id="new-list-desc"
+                type="text"
+                value={newListDesc}
+                onChange={(e) => setNewListDesc(e.target.value)}
+                placeholder="Tema ou observação curta"
+                className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              />
+            </div>
             <button
               type="submit"
               disabled={creatingList}
@@ -312,6 +360,11 @@ export default function ProfilePage() {
           </form>
 
           <div className="mt-5 space-y-3">
+            {lists.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface-subtle)]/50 px-3.5 py-4 text-center text-xs text-[var(--text-muted)]">
+                Nenhuma lista criada ainda. Monte coleções misturando filmes, séries, jogos e livros.
+              </p>
+            ) : null}
             {lists.map((list) => (
               <div
                 key={list.id}

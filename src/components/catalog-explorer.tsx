@@ -575,7 +575,7 @@ export function CatalogExplorer({
           aria-label="Filtros de ano e gênero"
           className="media-card relative z-20 flex flex-col gap-3 rounded-2xl p-3.5 sm:p-4"
         >
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
             {/* Custom Dropdown: Ano */}
             <div className="relative">
               <button
@@ -584,7 +584,7 @@ export function CatalogExplorer({
                 aria-haspopup="listbox"
                 aria-expanded={openMenu === "year"}
                 onClick={() => setOpenMenu((m) => (m === "year" ? null : "year"))}
-                className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-xs font-bold transition cursor-pointer ${
+                className={`inline-flex h-10 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs font-bold transition cursor-pointer sm:w-auto sm:justify-start sm:px-3.5 ${
                   yearFilter !== "all" || openMenu === "year"
                     ? "border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)] shadow-[0_0_16px_-4px_rgba(59,130,246,0.4)]"
                     : "border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-primary-border)]"
@@ -668,7 +668,7 @@ export function CatalogExplorer({
                 aria-haspopup="listbox"
                 aria-expanded={openMenu === "genre"}
                 onClick={() => setOpenMenu((m) => (m === "genre" ? null : "genre"))}
-                className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-xs font-bold transition cursor-pointer ${
+                className={`inline-flex h-10 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs font-bold transition cursor-pointer sm:w-auto sm:justify-start sm:px-3.5 ${
                   genreFilter !== "Todos" || openMenu === "genre"
                     ? "border-[var(--accent-purple-border)] bg-[var(--accent-purple-soft)] text-[var(--accent-purple-text)] shadow-[0_0_16px_-4px_rgba(168,85,247,0.4)]"
                     : "border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-purple-border)]"

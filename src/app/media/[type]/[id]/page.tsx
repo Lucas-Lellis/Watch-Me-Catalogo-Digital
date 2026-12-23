@@ -65,14 +65,20 @@ export default async function MediaDetailPage({
       </Link>
 
       {/* Hero Backdrop + Metadados */}
-      <section className="media-hero relative overflow-hidden rounded-3xl p-5 text-white sm:p-7">
+      <section className="media-hero relative overflow-hidden rounded-[20px] p-5 text-white sm:p-7">
         {detail.backdropUrl ? (
-          <img
-            src={detail.backdropUrl}
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20 mix-blend-luminosity"
-          />
+          <>
+            <img
+              src={detail.backdropUrl}
+              alt=""
+              aria-hidden="true"
+              className="hero-backdrop pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-center opacity-35"
+            />
+            <div
+              aria-hidden="true"
+              className="hero-backdrop pointer-events-none absolute inset-0 z-0 bg-gradient-to-t from-[#070d1b] via-[#070d1b]/75 to-[#070d1b]/35"
+            />
+          </>
         ) : null}
 
         <div className="relative z-10 flex flex-col gap-6 sm:flex-row">
@@ -271,7 +277,7 @@ export default async function MediaDetailPage({
         </div>
 
         {/* Coluna Direita: Diário & Avaliação (Letterboxd) */}
-        <div>
+        <div className="lg:sticky lg:top-20 lg:self-start">
           <LogDrawer
             mediaType={detail.mediaType}
             externalId={detail.externalId}
