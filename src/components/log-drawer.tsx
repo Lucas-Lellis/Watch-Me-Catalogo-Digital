@@ -2,7 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Heart, ListPlus, LogIn, Save, Star } from "lucide-react";
+import {
+  Bookmark,
+  Check,
+  CheckCircle2,
+  Clock,
+  Heart,
+  ListPlus,
+  LogIn,
+  Save,
+  Star,
+  X,
+  XCircle,
+} from "lucide-react";
 import { useApp } from "@/components/app-providers";
 import {
   getStatusLabel,
@@ -19,8 +31,36 @@ interface LogDrawerProps {
   posterSnapshot: string | null;
 }
 
-const RATING_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] as const;
-const STATUS_OPTIONS: LogStatus[] = ["completed", "in_progress", "backlog", "dropped"];
+const STATUS_META: Array<{
+  id: LogStatus;
+  icon: typeof CheckCircle2;
+  activeClass: string;
+}> = [
+  {
+    id: "completed",
+    icon: CheckCircle2,
+    activeClass:
+      "border-emerald-400/55 bg-emerald-500/20 text-emerald-200 shadow-[0_0_16px_-4px_rgba(16,185,129,0.45)]",
+  },
+  {
+    id: "in_progress",
+    icon: Clock,
+    activeClass:
+      "border-sky-400/55 bg-sky-500/20 text-sky-200 shadow-[0_0_16px_-4px_rgba(56,189,248,0.45)]",
+  },
+  {
+    id: "backlog",
+    icon: Bookmark,
+    activeClass:
+      "border-amber-400/55 bg-amber-500/20 text-amber-200 shadow-[0_0_16px_-4px_rgba(245,158,11,0.45)]",
+  },
+  {
+    id: "dropped",
+    icon: XCircle,
+    activeClass:
+      "border-rose-400/55 bg-rose-500/20 text-rose-200 shadow-[0_0_16px_-4px_rgba(244,63,94,0.4)]",
+  },
+];
 
 export function LogDrawer({
   mediaType,
@@ -28,9 +68,10 @@ export function LogDrawer({
   titleSnapshot,
   posterSnapshot,
 }: LogDrawerProps) {
-  const { user, toast } = useApp();
+  const { user, toast, upsertUserLog } = useApp();
   const [status, setStatus] = useState<LogStatus>("completed");
   const [rating, setRating] = useState<number | null>(null);
+  const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [review, setReview] = useState("");
   const [isFavorite, setIsFavorite] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -92,7 +133,19 @@ export function LogDrawer({
         toast(err?.detail || "Não foi possível salvar no diário.", "error");
         return;
       }
+      const json = (await res.json().catch(() => null)) as { log?: MediaLogDto } | null;
       setSavedOnce(true);
+      upsertUserLog(mediaType, externalId, {
+        id: json?.log?.id,
+        mediaType,
+        externalId,
+        titleSnapshot,
+        posterSnapshot,
+        status,
+        rating,
+        review: review.trim() || null,
+        isFavorite,
+      });
       toast("Salvo no seu diário!", "success");
     } finally {
       setSaving(false);
@@ -122,7 +175,7 @@ export function LogDrawer({
     return (
       <section className="media-card shimmer-top shimmer-purple rounded-2xl p-5">
         <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-          Seu Diário & Avaliação
+          Seu Diário &amp; Avaliação
         </h2>
         <p className="mt-1 text-xs text-[var(--text-muted)]">
           Entre na sua conta para avaliar de 0.5 a 5.0 estrelas, marcar como favorito e adicionar às suas listas.
@@ -138,20 +191,29 @@ export function LogDrawer({
     );
   }
 
+  const displayedRating = hoverRating ?? rating ?? 0;
+
   return (
-    <section className="media-card shimmer-top shimmer-purple rounded-2xl p-5">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-          {savedOnce ? "No seu Diário" : "Registrar no Diário"}
-        </h2>
+    <section className="media-card shimmer-top shimmer-purple rounded-2xl p-5 lg:sticky lg:top-20">
+      {/* Cabeçalho */}
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3.5">
+        <div>
+          <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+            {savedOnce ? "No seu Diário" : "Registrar no Diário"}
+          </h2>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            {savedOnce ? "Registro sincronizado com sua conta" : "Salve status, nota e opinião"}
+          </p>
+        </div>
+
         <button
           type="button"
           onClick={() => setIsFavorite((prev) => !prev)}
           aria-pressed={isFavorite}
-          className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition cursor-pointer ${
+          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition cursor-pointer ${
             isFavorite
-              ? "border-[var(--accent-purple-border)] bg-[var(--accent-purple-soft)] text-[var(--accent-purple-text)]"
-              : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              ? "border-fuchsia-400/50 bg-fuchsia-500/20 text-fuchsia-200"
+              : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-fuchsia-400/40 hover:text-[var(--text-primary)]"
           }`}
         >
           <Heart
@@ -162,63 +224,116 @@ export function LogDrawer({
         </button>
       </div>
 
-      <form onSubmit={handleSave} className="mt-4 space-y-4">
+      <form onSubmit={handleSave} className="mt-4 space-y-5">
         {mediaType !== "person" ? (
           <>
-            {/* Status */}
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[var(--text-muted)]">Status</p>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                {STATUS_OPTIONS.map((st) => {
-                  const active = status === st;
+            {/* Status em grid 2x2 simétrico e respirando */}
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Status
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {STATUS_META.map((st) => {
+                  const active = status === st.id;
+                  const StIcon = st.icon;
                   return (
                     <button
-                      key={st}
+                      key={st.id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setStatus(st)}
-                      className={`h-9 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                      onClick={() => setStatus(st.id)}
+                      className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition cursor-pointer ${
                         active
-                          ? "border-transparent bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-xs"
-                          : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          ? st.activeClass
+                          : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary-border)] hover:text-[var(--text-primary)]"
                       }`}
                     >
-                      {getStatusLabel(mediaType, st)}
+                      <StIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{getStatusLabel(mediaType, st.id)}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Nota 0.5 a 5.0 */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-[var(--text-muted)]">
-                  Sua nota (0.5 a 5.0 ★)
+            {/* Avaliação interativa por Estrelas (0.5 a 5.0) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Sua avaliação
                 </p>
-                <span className="font-mono text-xs font-bold tabular-nums text-[var(--status-success-text)]">
-                  {rating !== null ? `${rating.toFixed(1)} / 5.0` : "Sem nota"}
-                </span>
-              </div>
-              <div className="grid grid-cols-5 gap-1.5">
-                {RATING_STEPS.map((val) => {
-                  const active = rating === val;
-                  return (
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-bold tabular-nums text-[var(--status-success-text)]">
+                    {displayedRating > 0 ? `${displayedRating.toFixed(1)} / 5.0` : "Sem nota"}
+                  </span>
+                  {rating !== null ? (
                     <button
-                      key={val}
                       type="button"
-                      onClick={() => setRating(active ? null : val)}
-                      className={`inline-flex h-9 items-center justify-center gap-0.5 rounded-lg border font-mono text-xs font-bold tabular-nums transition cursor-pointer ${
-                        active
-                          ? "border-[var(--status-success-border)] bg-[var(--status-success-soft)] text-[var(--status-success-text)]"
-                          : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      }`}
+                      onClick={() => setRating(null)}
+                      aria-label="Limpar nota"
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
-                      <Star className={`h-3 w-3 ${active ? "fill-current" : ""}`} />
-                      {val.toFixed(1)}
+                      <X className="h-3 w-3" />
                     </button>
-                  );
-                })}
+                  ) : null}
+                </div>
+              </div>
+
+              <div
+                className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2.5"
+                onMouseLeave={() => setHoverRating(null)}
+              >
+                <div className="flex items-center gap-1" role="group" aria-label="Avaliar de 0.5 a 5 estrelas">
+                  {[1, 2, 3, 4, 5].map((starIndex) => {
+                    const halfVal = starIndex - 0.5;
+                    const fullVal = starIndex;
+                    const isFull = displayedRating >= fullVal;
+                    const isHalf = !isFull && displayedRating >= halfVal;
+
+                    return (
+                      <div key={starIndex} className="relative h-8 w-8">
+                        {/* Metade esquerda = .5 */}
+                        <button
+                          type="button"
+                          aria-label={`Nota ${halfVal.toFixed(1)} estrelas`}
+                          onMouseEnter={() => setHoverRating(halfVal)}
+                          onClick={() => setRating(rating === halfVal ? null : halfVal)}
+                          className="absolute inset-y-0 left-0 z-10 w-1/2 cursor-pointer"
+                        />
+                        {/* Metade direita = inteiro */}
+                        <button
+                          type="button"
+                          aria-label={`Nota ${fullVal.toFixed(1)} estrelas`}
+                          onMouseEnter={() => setHoverRating(fullVal)}
+                          onClick={() => setRating(rating === fullVal ? null : fullVal)}
+                          className="absolute inset-y-0 right-0 z-10 w-1/2 cursor-pointer"
+                        />
+                        {/* Estrela base */}
+                        <Star
+                          className={`h-8 w-8 transition-transform ${
+                            isFull
+                              ? "fill-amber-400 text-amber-400 scale-105"
+                              : "text-[var(--border-strong)]"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        {/* Meia estrela sobreposta */}
+                        {isHalf ? (
+                          <span className="pointer-events-none absolute inset-y-0 left-0 w-1/2 overflow-hidden">
+                            <Star
+                              className="h-8 w-8 fill-amber-400 text-amber-400"
+                              aria-hidden="true"
+                            />
+                          </span>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  Toque ½ ou ★
+                </span>
               </div>
             </div>
           </>
@@ -226,23 +341,26 @@ export function LogDrawer({
 
         {/* Review */}
         <div className="space-y-1.5">
-          <label htmlFor="media-review" className="text-xs font-semibold text-[var(--text-muted)]">
+          <label
+            htmlFor="media-review"
+            className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]"
+          >
             Review curta (opcional)
           </label>
           <textarea
             id="media-review"
-            rows={2}
+            rows={3}
             value={review}
             onChange={(e) => setReview(e.target.value)}
             placeholder="O que você achou?"
-            className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+            className="w-full resize-none rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         </div>
 
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#10B981] to-[#059669] px-5 text-sm font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_6px_18px_-4px_rgba(5,150,105,0.5)] transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#7C3AED] px-5 text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(37,99,235,0.55)] transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
         >
           {savedOnce ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
           {saving ? "Salvando..." : savedOnce ? "Atualizar no Diário" : "Salvar no Diário"}
@@ -267,7 +385,7 @@ export function LogDrawer({
           <button
             type="button"
             onClick={() => void handleAddToList()}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--accent-purple-border)] bg-[var(--accent-purple-soft)] px-3.5 text-xs font-bold text-[var(--accent-purple-text)] transition hover:brightness-110 cursor-pointer"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] px-3.5 text-xs font-bold text-[var(--accent-primary-text)] transition hover:brightness-110 cursor-pointer"
           >
             <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />
             Na lista

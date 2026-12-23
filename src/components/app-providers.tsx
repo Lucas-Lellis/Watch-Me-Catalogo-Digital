@@ -10,7 +10,23 @@ import {
   type ReactNode,
 } from "react";
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
-import type { SessionUser } from "@/lib/types";
+import type { LogStatus, MediaLogDto, MediaType, SessionUser } from "@/lib/types";
+
+export interface UserLogSummary {
+  id?: string;
+  mediaType?: MediaType;
+  externalId?: string;
+  titleSnapshot?: string;
+  posterSnapshot?: string | null;
+  status: LogStatus;
+  rating: number | null;
+  review?: string | null;
+  isFavorite: boolean;
+}
+
+export function getUserLogKey(mediaType: MediaType, externalId: string): string {
+  return `${mediaType}:${externalId}`;
+}
 
 type Theme = "dark" | "light";
 type ToastType = "success" | "error" | "info";
@@ -27,6 +43,9 @@ interface AppContextValue {
   loadingUser: boolean;
   refreshUser: () => Promise<void>;
   setUser: (user: SessionUser | null) => void;
+  userLogs: Record<string, UserLogSummary>;
+  upsertUserLog: (mediaType: MediaType, externalId: string, summary: UserLogSummary) => void;
+  removeUserLog: (mediaType: MediaType, externalId: string) => void;
   toast: (message: string, type?: ToastType) => void;
 }
 
@@ -37,6 +56,9 @@ const AppContext = createContext<AppContextValue>({
   loadingUser: true,
   refreshUser: async () => {},
   setUser: () => {},
+  userLogs: {},
+  upsertUserLog: () => {},
+  removeUserLog: () => {},
   toast: () => {},
 });
 
@@ -50,6 +72,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>("dark");
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
+  const [userLogs, setUserLogs] = useState<Record<string, UserLogSummary>>({});
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const refreshUser = useCallback(async () => {
@@ -107,9 +130,72 @@ export function AppProviders({ children }: { children: ReactNode }) {
     }, 3600);
   }, []);
 
+  useEffect(() => {
+    if (!user?.id) {
+      setUserLogs({});
+      return;
+    }
+    let active = true;
+    fetch("/api/logs", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { logs?: MediaLogDto[] } | null) => {
+        if (!active || !data?.logs) return;
+        const next: Record<string, UserLogSummary> = {};
+        for (const log of data.logs) {
+          next[getUserLogKey(log.mediaType, log.externalId)] = {
+            id: log.id,
+            mediaType: log.mediaType,
+            externalId: log.externalId,
+            titleSnapshot: log.titleSnapshot,
+            posterSnapshot: log.posterSnapshot,
+            status: log.status,
+            rating: log.rating,
+            review: log.review,
+            isFavorite: log.isFavorite,
+          };
+        }
+        setUserLogs(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
+  const upsertUserLog = useCallback(
+    (mediaType: MediaType, externalId: string, summary: UserLogSummary) => {
+      setUserLogs((prev) => ({
+        ...prev,
+        [getUserLogKey(mediaType, externalId)]: summary,
+      }));
+    },
+    []
+  );
+
+  const removeUserLog = useCallback((mediaType: MediaType, externalId: string) => {
+    setUserLogs((prev) => {
+      const key = getUserLogKey(mediaType, externalId);
+      if (!(key in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[key];
+      return copy;
+    });
+  }, []);
+
   const value = useMemo(
-    () => ({ theme, toggleTheme, user, loadingUser, refreshUser, setUser, toast }),
-    [theme, toggleTheme, user, loadingUser, refreshUser, toast]
+    () => ({
+      theme,
+      toggleTheme,
+      user,
+      loadingUser,
+      refreshUser,
+      setUser,
+      userLogs,
+      upsertUserLog,
+      removeUserLog,
+      toast,
+    }),
+    [theme, toggleTheme, user, loadingUser, refreshUser, userLogs, upsertUserLog, removeUserLog, toast]
   );
 
   return (

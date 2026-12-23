@@ -22,7 +22,7 @@ import {
 } from "@/lib/types";
 
 export default function ProfilePage() {
-  const { user, loadingUser, setUser, toast } = useApp();
+  const { user, loadingUser, setUser, removeUserLog, toast } = useApp();
   const [logs, setLogs] = useState<MediaLogDto[]>([]);
   const [lists, setLists] = useState<ListDto[]>([]);
   const [loadingData, setLoadingData] = useState(false);
@@ -98,9 +98,11 @@ export default function ProfilePage() {
   }
 
   async function handleDeleteLog(id: string) {
+    const target = logs.find((l) => l.id === id);
     const res = await fetch(`/api/logs/${id}`, { method: "DELETE" });
     if (res.ok) {
       setLogs((prev) => prev.filter((l) => l.id !== id));
+      if (target) removeUserLog(target.mediaType, target.externalId);
       toast("Registro removido do diário.", "info");
     }
   }

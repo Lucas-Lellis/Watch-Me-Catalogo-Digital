@@ -647,6 +647,8 @@ export async function searchTmdbMulti(query: string): Promise<{
       poster_path?: string | null;
       profile_path?: string | null;
       vote_average?: number;
+      vote_count?: number;
+      popularity?: number;
       release_date?: string;
       first_air_date?: string;
       known_for_department?: string;
@@ -665,36 +667,62 @@ export async function searchTmdbMulti(query: string): Promise<{
     };
   }
 
-  const movies: UnifiedMediaItem[] = [];
-  const tv: UnifiedMediaItem[] = [];
+  const currentYear = new Date().getFullYear();
+  type ScoredItem = {
+    item: UnifiedMediaItem;
+    voteCount: number;
+    popularity: number;
+    exactMatch: boolean;
+  };
+
+  const normQuery = q.toLowerCase();
+  const rawMovies: ScoredItem[] = [];
+  const rawTv: ScoredItem[] = [];
   const people: UnifiedMediaItem[] = [];
+  const seenIds = new Set<string>();
 
   for (const r of data.results) {
+    const dedupKey = `${r.media_type}:${r.id}`;
+    if (seenIds.has(dedupKey)) continue;
+    seenIds.add(dedupKey);
+
     if (r.media_type === "movie") {
-      movies.push({
-        mediaType: "movie",
-        externalId: String(r.id),
-        title: r.title || "Sem título",
-        posterUrl: img(r.poster_path),
-        rating: r.vote_average ? Number(r.vote_average.toFixed(1)) : null,
-        releaseDate: r.release_date || null,
-        year: r.release_date ? r.release_date.slice(0, 4) : null,
-        genres: [],
-        overview: r.overview || null,
-        source: "tmdb",
+      const title = r.title || "Sem título";
+      rawMovies.push({
+        item: {
+          mediaType: "movie",
+          externalId: String(r.id),
+          title,
+          posterUrl: img(r.poster_path),
+          rating: r.vote_average ? Number(r.vote_average.toFixed(1)) : null,
+          releaseDate: r.release_date || null,
+          year: r.release_date ? r.release_date.slice(0, 4) : null,
+          genres: [],
+          overview: r.overview || null,
+          source: "tmdb",
+        },
+        voteCount: r.vote_count ?? 0,
+        popularity: r.popularity ?? 0,
+        exactMatch: title.toLowerCase() === normQuery,
       });
     } else if (r.media_type === "tv") {
-      tv.push({
-        mediaType: "tv",
-        externalId: String(r.id),
-        title: r.name || "Sem título",
-        posterUrl: img(r.poster_path),
-        rating: r.vote_average ? Number(r.vote_average.toFixed(1)) : null,
-        releaseDate: r.first_air_date || null,
-        year: r.first_air_date ? r.first_air_date.slice(0, 4) : null,
-        genres: [],
-        overview: r.overview || null,
-        source: "tmdb",
+      const title = r.name || "Sem título";
+      rawTv.push({
+        item: {
+          mediaType: "tv",
+          externalId: String(r.id),
+          title,
+          posterUrl: img(r.poster_path),
+          rating: r.vote_average ? Number(r.vote_average.toFixed(1)) : null,
+          releaseDate: r.first_air_date || null,
+          year: r.first_air_date ? r.first_air_date.slice(0, 4) : null,
+          genres: [],
+          overview: r.overview || null,
+          source: "tmdb",
+        },
+        voteCount: r.vote_count ?? 0,
+        popularity: r.popularity ?? 0,
+        exactMatch: title.toLowerCase() === normQuery,
       });
     } else if (r.media_type === "person") {
       people.push({
@@ -714,9 +742,30 @@ export async function searchTmdbMulti(query: string): Promise<{
     }
   }
 
+  function cleanAndRank(list: ScoredItem[]): UnifiedMediaItem[] {
+    const hasMainstream = list.some((x) => x.voteCount >= 50);
+    const filtered = hasMainstream
+      ? list.filter((x) => {
+          const yr = x.item.year ? Number(x.item.year) : 0;
+          const isUpcomingOrNew = yr >= currentYear;
+          return x.voteCount >= 20 || isUpcomingOrNew;
+        })
+      : list;
+
+    const finalList = filtered.length > 0 ? filtered : list;
+    return finalList
+      .sort((a, b) => {
+        if (a.exactMatch !== b.exactMatch) return a.exactMatch ? -1 : 1;
+        if (b.voteCount !== a.voteCount) return b.voteCount - a.voteCount;
+        return b.popularity - a.popularity;
+      })
+      .map((x) => x.item)
+      .slice(0, 8);
+  }
+
   return {
-    movies: movies.slice(0, 8),
-    tv: tv.slice(0, 8),
+    movies: cleanAndRank(rawMovies),
+    tv: cleanAndRank(rawTv),
     people: people.slice(0, 8),
   };
 }

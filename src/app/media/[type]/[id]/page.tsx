@@ -154,7 +154,7 @@ export default async function MediaDetailPage({
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+      <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
         {/* Coluna Esquerda: Onde Assistir/Jogar + Elenco/Estúdios */}
         <div className="space-y-6">
           <section className="media-card shimmer-top shimmer-emerald rounded-2xl p-5">

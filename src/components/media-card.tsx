@@ -1,8 +1,144 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { BookOpen, Film, Gamepad2, Star, Tv, User } from "lucide-react";
-import { getMediaTypeLabel, type UnifiedMediaItem } from "@/lib/types";
+import {
+  Bookmark,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Film,
+  Gamepad2,
+  Heart,
+  Star,
+  Tv,
+  User,
+  XCircle,
+} from "lucide-react";
+import { getUserLogKey, useApp } from "@/components/app-providers";
+import { getMediaTypeLabel, getStatusLabel, type UnifiedMediaItem } from "@/lib/types";
 
 export function MediaCard({ item }: { item: UnifiedMediaItem }) {
+  const { user, userLogs, upsertUserLog, removeUserLog, toast } = useApp();
+  const userLog = userLogs[getUserLogKey(item.mediaType, item.externalId)];
+  const [busyAction, setBusyAction] = useState<"backlog" | "fav" | null>(null);
+
+  async function handleQuickBacklog(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user || busyAction) return;
+    setBusyAction("backlog");
+    try {
+      if (
+        userLog?.id &&
+        userLog.status === "backlog" &&
+        userLog.rating === null &&
+        !userLog.isFavorite &&
+        !userLog.review
+      ) {
+        const res = await fetch(`/api/logs/${userLog.id}`, { method: "DELETE" });
+        if (res.ok) {
+          removeUserLog(item.mediaType, item.externalId);
+          toast(`Removido de ${getStatusLabel(item.mediaType, "backlog")}`, "info");
+        }
+        return;
+      }
+
+      const res = await fetch("/api/logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaType: item.mediaType,
+          externalId: item.externalId,
+          titleSnapshot: item.title,
+          posterSnapshot: item.posterUrl,
+          status: "backlog",
+          rating: userLog?.rating ?? null,
+          review: userLog?.review ?? null,
+          isFavorite: userLog?.isFavorite ?? false,
+        }),
+      });
+      const json = (await res.json()) as {
+        log?: {
+          id: string;
+          status: "completed" | "in_progress" | "backlog" | "dropped";
+          rating: number | null;
+          review: string | null;
+          isFavorite: boolean;
+        };
+      };
+      if (res.ok && json.log) {
+        upsertUserLog(item.mediaType, item.externalId, {
+          id: json.log.id,
+          mediaType: item.mediaType,
+          externalId: item.externalId,
+          titleSnapshot: item.title,
+          posterSnapshot: item.posterUrl,
+          status: json.log.status,
+          rating: json.log.rating,
+          review: json.log.review,
+          isFavorite: json.log.isFavorite,
+        });
+        toast(`Salvo em "${getStatusLabel(item.mediaType, "backlog")}"!`);
+      }
+    } catch {
+      toast("Não foi possível atualizar o status.", "error");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleQuickFavorite(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user || busyAction) return;
+    setBusyAction("fav");
+    try {
+      const nextFav = !(userLog?.isFavorite ?? false);
+      const res = await fetch("/api/logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaType: item.mediaType,
+          externalId: item.externalId,
+          titleSnapshot: item.title,
+          posterSnapshot: item.posterUrl,
+          status: userLog?.status ?? (item.mediaType === "person" ? "completed" : "backlog"),
+          rating: userLog?.rating ?? null,
+          review: userLog?.review ?? null,
+          isFavorite: nextFav,
+        }),
+      });
+      const json = (await res.json()) as {
+        log?: {
+          id: string;
+          status: "completed" | "in_progress" | "backlog" | "dropped";
+          rating: number | null;
+          review: string | null;
+          isFavorite: boolean;
+        };
+      };
+      if (res.ok && json.log) {
+        upsertUserLog(item.mediaType, item.externalId, {
+          id: json.log.id,
+          mediaType: item.mediaType,
+          externalId: item.externalId,
+          titleSnapshot: item.title,
+          posterSnapshot: item.posterUrl,
+          status: json.log.status,
+          rating: json.log.rating,
+          review: json.log.review,
+          isFavorite: json.log.isFavorite,
+        });
+        toast(nextFav ? "Adicionado aos favoritos!" : "Removido dos favoritos.", nextFav ? "success" : "info");
+      }
+    } catch {
+      toast("Não foi possível atualizar favorito.", "error");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   const href =
     item.mediaType === "person"
       ? `/person/${item.externalId}`
@@ -41,10 +177,56 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
             ? "border-amber-400/40 text-amber-200"
             : "border-cyan-400/35 text-cyan-200";
 
+  const statusMeta = userLog
+    ? item.mediaType === "person"
+      ? {
+          label: userLog.isFavorite ? "Favorito" : "No diário",
+          icon: userLog.isFavorite ? Heart : CheckCircle2,
+          pillClass:
+            "border-fuchsia-400/45 bg-purple-950/85 text-fuchsia-200",
+          ringClass: "ring-1 ring-fuchsia-400/40",
+        }
+      : userLog.status === "completed"
+        ? {
+            label: getStatusLabel(item.mediaType, "completed"),
+            icon: CheckCircle2,
+            pillClass:
+              "border-emerald-400/50 bg-emerald-950/85 text-emerald-200",
+            ringClass: "ring-1 ring-emerald-400/40",
+          }
+        : userLog.status === "in_progress"
+          ? {
+              label: getStatusLabel(item.mediaType, "in_progress"),
+              icon: Clock,
+              pillClass:
+                "border-sky-400/50 bg-blue-950/85 text-sky-200",
+              ringClass: "ring-1 ring-sky-400/40",
+            }
+          : userLog.status === "backlog"
+            ? {
+                label: getStatusLabel(item.mediaType, "backlog"),
+                icon: Bookmark,
+                pillClass:
+                  "border-amber-400/50 bg-amber-950/85 text-amber-200",
+                ringClass: "ring-1 ring-amber-400/35",
+              }
+            : {
+                label: getStatusLabel(item.mediaType, "dropped"),
+                icon: XCircle,
+                pillClass:
+                  "border-rose-400/45 bg-rose-950/85 text-rose-200",
+                ringClass: "ring-1 ring-rose-400/35",
+              }
+    : null;
+
+  const StatusIcon = statusMeta?.icon;
+
   return (
     <Link
       href={href}
-      className={`media-card media-card-interactive shimmer-top ${shimmerClass} group flex flex-col overflow-hidden rounded-[20px]`}
+      className={`media-card media-card-interactive shimmer-top ${shimmerClass} ${
+        statusMeta ? statusMeta.ringClass : ""
+      } group flex flex-col overflow-hidden rounded-[20px]`}
     >
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-[var(--surface-subtle)]">
         {item.posterUrl ? (
@@ -61,7 +243,7 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
         )}
 
         <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/10" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/92 via-black/40 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/92 via-black/45 to-transparent" />
 
         {item.rating !== null ? (
           <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-black/75 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.35)] backdrop-blur-md">
@@ -76,6 +258,78 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
           <TypeIcon className="h-3 w-3" aria-hidden="true" />
           {item.subtitle || getMediaTypeLabel(item.mediaType)}
         </span>
+
+        {/* Ações rápidas em 1 clique (Quero Ver / Favorito) */}
+        {user ? (
+          <div className="absolute top-10 right-2.5 flex flex-col gap-1.5 opacity-95 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+            {item.mediaType !== "person" ? (
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={handleQuickBacklog}
+                aria-label={getStatusLabel(item.mediaType, "backlog")}
+                title={getStatusLabel(item.mediaType, "backlog")}
+                className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition cursor-pointer ${
+                  userLog?.status === "backlog"
+                    ? "border-amber-400/70 bg-amber-500/85 text-white shadow-md"
+                    : "border-white/20 bg-black/70 text-white/85 hover:border-amber-400/60 hover:bg-amber-500/30 hover:text-amber-200"
+                }`}
+              >
+                <Bookmark
+                  className={`h-3.5 w-3.5 ${userLog?.status === "backlog" ? "fill-current" : ""}`}
+                />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={handleQuickFavorite}
+              aria-label={userLog?.isFavorite ? "Remover dos favoritos" : "Favoritar"}
+              title={userLog?.isFavorite ? "Remover dos favoritos" : "Favoritar"}
+              className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition cursor-pointer ${
+                userLog?.isFavorite
+                  ? "border-fuchsia-400/70 bg-fuchsia-500/85 text-white shadow-md"
+                  : "border-white/20 bg-black/70 text-white/85 hover:border-fuchsia-400/60 hover:bg-fuchsia-500/30 hover:text-fuchsia-200"
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${userLog?.isFavorite ? "fill-current" : ""}`} />
+            </button>
+          </div>
+        ) : null}
+
+        {/* Sinalização pessoal do diário (status, sua nota e favorito) */}
+        {userLog && statusMeta && StatusIcon ? (
+          <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-1">
+            <span
+              className={`inline-flex min-w-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold shadow-md backdrop-blur-md ${statusMeta.pillClass}`}
+            >
+              <StatusIcon
+                className={`h-3 w-3 shrink-0 ${
+                  item.mediaType === "person" && userLog.isFavorite ? "fill-current" : ""
+                }`}
+                aria-hidden="true"
+              />
+              <span className="truncate">{statusMeta.label}</span>
+            </span>
+
+            {(userLog.rating !== null || (userLog.isFavorite && item.mediaType !== "person")) ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-black/80 px-1.5 py-1 font-mono text-[10px] font-bold tabular-nums text-white shadow-md backdrop-blur-md">
+                {userLog.rating !== null ? (
+                  <span className="inline-flex items-center gap-0.5 text-amber-300">
+                    <Star className="h-2.5 w-2.5 fill-amber-300 text-amber-300" aria-hidden="true" />
+                    {userLog.rating.toFixed(1)}
+                  </span>
+                ) : null}
+                {userLog.isFavorite && item.mediaType !== "person" ? (
+                  <Heart
+                    className="h-2.5 w-2.5 fill-fuchsia-400 text-fuchsia-400"
+                    aria-label="Favorito"
+                  />
+                ) : null}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="flex flex-1 flex-col justify-between p-3">
