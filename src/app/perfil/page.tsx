@@ -354,7 +354,7 @@ export default function ProfilePage() {
             <button
               type="submit"
               disabled={creatingList}
-              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#9333EA] to-[#800080] text-xs font-bold text-white shadow-[0_6px_16px_-4px_rgba(128,0,128,0.5)] transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[#0066FF] text-xs font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.55)] transition hover:bg-[#1a75ff] disabled:opacity-50 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               {creatingList ? "Criando..." : "Criar lista"}

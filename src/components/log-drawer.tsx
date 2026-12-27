@@ -360,7 +360,7 @@ export function LogDrawer({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#7C3AED] px-5 text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(37,99,235,0.55)] transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0066FF] px-5 text-sm font-extrabold text-white shadow-[0_8px_22px_-6px_rgba(0,102,255,0.6)] transition hover:bg-[#1a75ff] disabled:opacity-50 cursor-pointer"
         >
           {savedOnce ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
           {saving ? "Salvando..." : savedOnce ? "Atualizar no Diário" : "Salvar no Diário"}

@@ -1,12 +1,67 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2563EB" />
-      <stop offset="55%" stop-color="#1D4ED8" />
-      <stop offset="100%" stop-color="#800080" />
+    <linearGradient id="obsidianBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141B26" />
+      <stop offset="55%" stop-color="#0B0F16" />
+      <stop offset="100%" stop-color="#07090D" />
+    </linearGradient>
+    <radialGradient id="electricGlow" cx="76%" cy="22%" r="70%">
+      <stop offset="0%" stop-color="#0066FF" stop-opacity="0.52" />
+      <stop offset="48%" stop-color="#0066FF" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#0066FF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="emeraldSubGlow" cx="20%" cy="86%" r="54%">
+      <stop offset="0%" stop-color="#22C55E" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#22C55E" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="electricAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="50%" stop-color="#0066FF" />
+      <stop offset="100%" stop-color="#0047CC" />
+    </linearGradient>
+    <linearGradient id="metallicWhite" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#DCE7F9" />
+    </linearGradient>
+    <linearGradient id="rimStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.30" />
+      <stop offset="50%" stop-color="#4D94FF" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06" />
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#bg)" />
-  <path d="M22 19.5C22 18.1193 23.4926 17.2548 24.6904 17.9432L46.4404 30.4432C47.6416 31.1336 47.6416 32.8664 46.4404 33.5568L24.6904 46.0568C23.4926 46.7452 22 45.8807 22 44.5V19.5Z" fill="#FFFFFF" />
-  <circle cx="48" cy="16" r="5" fill="#10B981" />
+
+  <!-- Base Obsidian Impact Squircle (mesma família Muscle Sands & Bank Me) -->
+  <rect width="512" height="512" rx="118" fill="url(#obsidianBg)" />
+  <rect width="512" height="512" rx="118" fill="url(#electricGlow)" />
+  <rect width="512" height="512" rx="118" fill="url(#emeraldSubGlow)" />
+  <rect x="6" y="6" width="500" height="500" rx="112" fill="none" stroke="url(#rimStroke)" stroke-width="6" />
+
+  <!-- Cinema Optics Viewfinder Brackets (Impact Precision) -->
+  <g stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M98 144 V108 C98 102.5 102.5 98 108 98 H144" />
+    <path d="M368 98 H404 C409.5 98 414 102.5 414 108 V144" />
+    <path d="M414 368 V404 C414 409.5 409.5 414 404 414 H368" />
+    <path d="M144 414 H108 C102.5 414 98 409.5 98 404 V368" />
+  </g>
+
+  <!-- Monograma geométrico 'W' Watch Me em Branco Metálico -->
+  <path
+    d="M116 172 L166 344 C170 356 186 356 190 344 L232 224 C236 213 250 213 254 224 L296 344 C300 356 316 356 320 344 L344 268"
+    stroke="url(#metallicWhite)"
+    stroke-width="36"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Prisma Play em Azul Elétrico integrado à haste direita do W -->
+  <path
+    d="M322 150 C322 139.5 333.4 133 342.4 138.3 L418.4 183.1 C427.2 188.3 427.2 201.1 418.4 206.3 L342.4 251.1 C333.4 256.4 322 249.9 322 239.4 V150 Z"
+    fill="url(#electricAccent)"
+  />
+  <!-- Specular highlight interno no prisma Play -->
+  <path
+    d="M338 158 L398 194.7 L338 231.4 V158 Z"
+    fill="#FFFFFF"
+    fill-opacity="0.16"
+  />
 </svg>

@@ -29,26 +29,26 @@ export function AppNav() {
   return (
     <>
       <header
-        className="sticky top-0 z-30 h-16 border-b border-[var(--border-subtle)] backdrop-blur-xl"
+        className="sticky top-0 z-30 h-14 border-b border-[var(--border-subtle)]"
         style={{ backgroundColor: "var(--surface-header)" }}
       >
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link href="/" className="group flex shrink-0 items-center gap-2.5">
             <img
-              src="/icon.svg"
+              src="/icon.svg?v=4"
               alt=""
               aria-hidden="true"
-              className="h-8 w-8 rounded-xl shadow-[0_4px_14px_rgba(37,99,235,0.35)] ring-1 ring-white/15 transition-transform group-hover:scale-105"
+              className="h-8 w-8 rounded-xl shadow-[0_6px_16px_-4px_rgba(0,102,255,0.5)] ring-1 ring-white/15 transition-transform group-hover:scale-105"
             />
-            <span className="font-display text-base font-bold tracking-tight text-[var(--text-primary)]">
-              Watch Me
+            <span className="font-display text-base font-extrabold tracking-tight text-[var(--text-primary)]">
+              Watch<span className="text-[#4d94ff]">Me</span>
             </span>
           </Link>
 
           <div className="flex items-center gap-2">
             <nav
               aria-label="Navegação principal"
-              className="hidden items-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/75 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl sm:flex"
+              className="hidden items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-1 sm:flex"
             >
               {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
                 const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -57,10 +57,10 @@ export function AppNav() {
                     key={href}
                     href={href}
                     aria-current={active ? "page" : undefined}
-                    className={`flex h-8 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    className={`flex h-8 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition-all duration-150 ${
                       active
-                        ? "bg-gradient-to-r from-[#2563EB] via-[#1D4ED8] to-[#5B21B6] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_6px_16px_-4px_rgba(37,99,235,0.52)]"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--surface-card)]/85 hover:text-[var(--text-primary)]"
+                        ? "bg-[#0066FF] text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.55)]"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--surface-card)] hover:text-[var(--text-primary)]"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -75,7 +75,7 @@ export function AppNav() {
               onClick={toggleTheme}
               aria-label={isDark ? "Mudar para modo claro" : "Mudar para modo escuro"}
               title={isDark ? "Modo claro" : "Modo escuro"}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               {isDark ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -83,7 +83,7 @@ export function AppNav() {
             {user ? (
               <Link
                 href="/perfil"
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--accent-purple-border)] bg-[var(--accent-purple-soft)] px-3 text-xs font-bold text-[var(--accent-purple-text)] transition hover:brightness-110"
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] px-3.5 text-xs font-bold text-[var(--accent-primary-text)] transition hover:brightness-110"
               >
                 <User className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="max-w-[96px] truncate">{user.name}</span>
@@ -91,7 +91,7 @@ export function AppNav() {
             ) : (
               <Link
                 href="/login"
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#3B82F6] to-[#2563EB] px-3.5 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_6px_16px_-4px_rgba(37,99,235,0.5)] transition hover:brightness-110"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0066FF] px-4 text-xs font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.6)] transition hover:bg-[#1a75ff]"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                 Entrar
@@ -101,13 +101,13 @@ export function AppNav() {
         </div>
       </header>
 
-      {/* Bottom Tab Bar flutuante Mobile */}
+      {/* Bottom Tab Bar flutuante em pílula Impact Mobile */}
       <nav
         aria-label="Navegação móvel"
-        className="fixed inset-x-3 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-30 rounded-2xl border border-[var(--border-subtle)] px-1.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_38px_-10px_rgba(15,23,42,0.38)] backdrop-blur-xl sm:hidden"
-        style={{ backgroundColor: "var(--surface-header)" }}
+        className="fixed inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-sm rounded-full border border-[var(--border-strong)] p-1.5 shadow-[0_18px_42px_-12px_rgba(0,0,0,0.55)] sm:hidden"
+        style={{ backgroundColor: "var(--surface-elevated)" }}
       >
-        <div className="mx-auto grid max-w-md grid-cols-2 gap-1">
+        <div className="grid grid-cols-2 gap-1">
           {NAV_ITEMS.map(({ href, label, shortLabel, icon: Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
@@ -115,18 +115,12 @@ export function AppNav() {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-all duration-150 active:scale-95 ${
+                className={`relative flex min-h-[46px] items-center justify-center gap-2 rounded-full text-xs font-bold transition-all duration-150 active:scale-95 ${
                   active
-                    ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                    ? "bg-[#0066FF] text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.55)]"
                     : "text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                {active ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0.5 h-[2.5px] w-8 rounded-full bg-gradient-to-r from-[#2563EB] to-[#800080]"
-                  />
-                ) : null}
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 <span>{shortLabel ?? label}</span>
               </Link>

@@ -351,7 +351,7 @@ export default function LoginPage() {
     <main className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden py-7 sm:py-10">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-32 left-1/2 h-80 w-[34rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#2563EB]/16 via-[#800080]/14 to-[#059669]/12 blur-3xl"
+        className="pointer-events-none absolute -top-32 left-1/2 h-80 w-[34rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#0066FF]/18 via-[#0066FF]/10 to-[#22C55E]/10 blur-3xl"
       />
 
       {/* Botão de tema Claro / Escuro (idêntico ao Muscle Sands e Bank Me) */}
@@ -387,7 +387,7 @@ export default function LoginPage() {
               className="pointer-events-none absolute -inset-2.5 rounded-3xl bg-[#2563EB]/25 blur-xl"
             />
             <img
-              src="/icon.svg"
+              src="/icon.svg?v=4"
               alt=""
               aria-hidden="true"
               className="relative h-14 w-14 rounded-[18px] shadow-lg ring-1 ring-white/15 sm:h-16 sm:w-16 sm:rounded-[20px]"

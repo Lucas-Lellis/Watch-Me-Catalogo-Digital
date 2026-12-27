@@ -1,20 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Sans, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Barlow, JetBrains_Mono } from "next/font/google";
 import { AppProviders } from "@/components/app-providers";
 import { AppNav } from "@/components/app-nav";
 import { PwaRegister } from "@/components/pwa-register";
 import "./globals.css";
 
-const instrumentSans = Instrument_Sans({
+const barlow = Barlow({
   subsets: ["latin"],
-  variable: "--font-instrument",
-  weight: ["600", "700"],
-  display: "swap",
-});
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-jakarta",
+  variable: "--font-barlow",
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -39,13 +33,17 @@ export const metadata: Metadata = {
     title: "Watch Me",
   },
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-    apple: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    icon: [
+      { url: "/icon.svg?v=4", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png?v=4", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png?v=4", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png?v=4", sizes: "180x180", type: "image/png" }],
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b1120",
+  themeColor: "#090b0e",
   width: "device-width",
   initialScale: 1,
 };
@@ -69,7 +67,7 @@ export default function RootLayout({
     <html
       lang="pt-BR"
       suppressHydrationWarning
-      className={`dark ${instrumentSans.variable} ${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
+      className={`dark ${barlow.variable} ${jetBrainsMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

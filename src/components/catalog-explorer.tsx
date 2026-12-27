@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Clapperboard,
   Dices,
+  Eye,
   EyeOff,
   Film,
   Flame,
@@ -146,7 +147,7 @@ export function CatalogExplorer({
   const [genreFilter, setGenreFilter] = useState<string>("Todos");
   const [yearFilter, setYearFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<
-    "all" | "hide_completed" | "backlog" | "favorites"
+    "all" | "hide_completed" | "completed" | "backlog" | "favorites"
   >("all");
   const [roulettePick, setRoulettePick] = useState<{
     mediaType: string;
@@ -392,7 +393,11 @@ export function CatalogExplorer({
   const visibleItems = useMemo(() => {
     if (!user || statusFilter === "all") return items;
 
-    if (statusFilter === "backlog" || statusFilter === "favorites") {
+    if (
+      statusFilter === "backlog" ||
+      statusFilter === "favorites" ||
+      statusFilter === "completed"
+    ) {
       const targetMediaType =
         category === "actor" || category === "director" ? "person" : category;
       const itemsByKey = new Map(
@@ -403,6 +408,7 @@ export function CatalogExplorer({
         if (!log.mediaType || !log.externalId || !log.titleSnapshot) return false;
         if (log.mediaType !== targetMediaType) return false;
         if (statusFilter === "backlog") return log.status === "backlog";
+        if (statusFilter === "completed") return log.status === "completed";
         return Boolean(log.isFavorite);
       });
 
@@ -433,123 +439,75 @@ export function CatalogExplorer({
     });
   }, [items, user, userLogs, statusFilter, category]);
 
+  const [rouletteSpinning, setRouletteSpinning] = useState(false);
+  const rouletteCategoryLabel: Record<CatalogCategory, string> = {
+    movie: "Filmes",
+    tv: "Séries",
+    game: "Jogos",
+    book: "Livros",
+    actor: "Atores",
+    director: "Diretores",
+  };
+
   function spinRoulette() {
-    const isMediaCategory =
-      category === "movie" ||
-      category === "tv" ||
-      category === "game" ||
-      category === "book";
+    const isPersonCategory = category === "actor" || category === "director";
+    const catLabel = rouletteCategoryLabel[category] ?? "Catálogo";
 
-    const hasFilterContext =
-      genreFilter !== "Todos" || yearFilter !== "all" || statusFilter !== "all";
+    // Pool estritamente da categoria ativa (respeitando gênero, ano e filtro de status ativos)
+    const basePool = isPersonCategory
+      ? visibleItems.filter((item) => item.mediaType === "person")
+      : visibleItems.filter((item) => item.mediaType === category);
 
-    // Se houver filtro ativo (gênero, ano ou status), sorteia exatamente dentro dos resultados filtrados
-    if (hasFilterContext) {
-      const mediaVisible = visibleItems.filter((item) => item.mediaType !== "person");
-      const preferUnseen =
-        statusFilter === "all" || statusFilter === "hide_completed"
-          ? mediaVisible.filter((item) => {
-              const log = userLogs[getUserLogKey(item.mediaType, item.externalId)];
-              return log?.status !== "completed";
-            })
-          : mediaVisible;
+    // Prefere itens ainda não concluídos quando o filtro é "Todos" ou "Ocultar já vistos"
+    const preferUnseen =
+      !isPersonCategory && (statusFilter === "all" || statusFilter === "hide_completed")
+        ? basePool.filter((item) => {
+            const log = userLogs[getUserLogKey(item.mediaType, item.externalId)];
+            return log?.status !== "completed";
+          })
+        : basePool;
 
-      const pool = preferUnseen.length > 0 ? preferUnseen : mediaVisible;
-      if (pool.length === 0) {
-        toast("Nenhum título disponível para sortear com os filtros atuais.", "info");
-        return;
-      }
+    const pool = preferUnseen.length > 0 ? preferUnseen : basePool;
 
-      const candidates =
-        pool.length > 1 && roulettePick
-          ? pool.filter((it) => it.externalId !== roulettePick.externalId)
-          : pool;
-      const picked = candidates[Math.floor(Math.random() * candidates.length)];
-      if (picked) {
-        const activeParts: string[] = [];
-        if (genreFilter !== "Todos") activeParts.push(genreFilter);
-        if (yearFilter !== "all") {
-          const yearLabel =
-            YEAR_OPTIONS.find((y) => y.value === yearFilter)?.label ?? yearFilter;
-          activeParts.push(yearLabel);
-        }
-        if (statusFilter === "backlog") activeParts.push("Só Quero Ver");
-        else if (statusFilter === "favorites") activeParts.push("Favoritos");
-        else if (statusFilter === "hide_completed") activeParts.push("Não vistos");
-
-        setRoulettePick({
-          mediaType: picked.mediaType,
-          externalId: picked.externalId,
-          title: picked.title,
-          posterUrl: picked.posterUrl,
-          rating: picked.rating,
-          sourceLabel:
-            activeParts.length > 0
-              ? `Sorteio · ${activeParts.join(" · ")}`
-              : "Sorteio do filtro atual",
-        });
-      }
+    if (pool.length === 0) {
+      toast(`Nenhum item em ${catLabel} disponível para sortear com os filtros atuais.`, "info");
       return;
     }
 
-    const allLogs = Object.values(userLogs).filter(
-      (l): l is Required<Pick<typeof l, "mediaType" | "externalId" | "titleSnapshot">> & typeof l =>
-        Boolean(l.mediaType && l.externalId && l.titleSnapshot)
-    );
-    const backlogSameCat = isMediaCategory
-      ? allLogs.filter((l) => l.status === "backlog" && l.mediaType === category)
-      : [];
-    const backlogAny = allLogs.filter(
-      (l) => l.status === "backlog" && l.mediaType !== "person"
-    );
-    const backlogPool = backlogSameCat.length > 0 ? backlogSameCat : backlogAny;
-
-    if (backlogPool.length > 0) {
-      const candidates =
-        backlogPool.length > 1 && roulettePick
-          ? backlogPool.filter((l) => l.externalId !== roulettePick.externalId)
-          : backlogPool;
-      const picked = candidates[Math.floor(Math.random() * candidates.length)];
-      if (picked) {
-        setRoulettePick({
-          mediaType: picked.mediaType,
-          externalId: picked.externalId,
-          title: picked.titleSnapshot,
-          posterUrl: picked.posterSnapshot ?? null,
-          rating: picked.rating,
-          sourceLabel:
-            backlogSameCat.length > 0
-              ? `Da sua fila Quero Ver (${getMediaTypeLabel(picked.mediaType)})`
-              : "Da sua fila Quero Ver",
-        });
-        return;
-      }
-    }
-
-    const catalogPool = items.filter((item) => {
-      if (item.mediaType === "person") return false;
-      const log = userLogs[getUserLogKey(item.mediaType, item.externalId)];
-      return log?.status !== "completed";
-    });
-    if (catalogPool.length === 0) {
-      toast("Nenhum título disponível para sortear nesta aba.", "info");
-      return;
-    }
     const candidates =
-      catalogPool.length > 1 && roulettePick
-        ? catalogPool.filter((it) => it.externalId !== roulettePick.externalId)
-        : catalogPool;
+      pool.length > 1 && roulettePick
+        ? pool.filter((it) => it.externalId !== roulettePick.externalId)
+        : pool;
+
     const picked = candidates[Math.floor(Math.random() * candidates.length)];
-    if (picked) {
+    if (!picked) return;
+
+    const activeParts: string[] = [catLabel];
+    if (supportsFilters && genreFilter !== "Todos") activeParts.push(genreFilter);
+    if (supportsFilters && yearFilter !== "all") {
+      const yearLabel =
+        YEAR_OPTIONS.find((y) => y.value === yearFilter)?.label ?? yearFilter;
+      activeParts.push(yearLabel);
+    }
+    if (!isPersonCategory) {
+      if (statusFilter === "backlog") activeParts.push("Quero Ver");
+      else if (statusFilter === "completed") activeParts.push("Já vistos");
+      else if (statusFilter === "favorites") activeParts.push("Favoritos");
+      else if (statusFilter === "hide_completed") activeParts.push("Não vistos");
+    }
+
+    setRouletteSpinning(true);
+    window.setTimeout(() => {
       setRoulettePick({
         mediaType: picked.mediaType,
         externalId: picked.externalId,
         title: picked.title,
         posterUrl: picked.posterUrl,
         rating: picked.rating,
-        sourceLabel: "Descoberta do catálogo atual",
+        sourceLabel: `Roleta · ${activeParts.join(" · ")}`,
       });
-    }
+      setRouletteSpinning(false);
+    }, 220);
   }
 
   return (
@@ -709,7 +667,7 @@ export function CatalogExplorer({
                 onClick={() => handleCategoryChange(id)}
                 className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition-all cursor-pointer ${
                   active
-                    ? "border-transparent bg-gradient-to-r from-[#2563EB] via-[#3B82F6] to-[#7C3AED] text-white shadow-[0_6px_20px_-4px_rgba(59,130,246,0.58)] ring-1 ring-white/25"
+                    ? "border-transparent bg-[#0066FF] text-white shadow-[0_8px_22px_-6px_rgba(0,102,255,0.6)]"
                     : "border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--accent-primary-border)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -950,7 +908,8 @@ export function CatalogExplorer({
                   [
                     { id: "all", label: "Todos", icon: null },
                     { id: "hide_completed", label: "Ocultar já vistos", icon: EyeOff },
-                    { id: "backlog", label: "Só Quero Ver", icon: Bookmark },
+                    { id: "completed", label: "Já vistos", icon: Eye },
+                    { id: "backlog", label: "Quero Ver", icon: Bookmark },
                     { id: "favorites", label: "Favoritos", icon: Heart },
                   ] as const
                 ).map((chip) => {
@@ -981,14 +940,33 @@ export function CatalogExplorer({
             <button
               type="button"
               onClick={spinRoulette}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-purple-400/40 bg-gradient-to-r from-[#2563EB]/20 to-[#7C3AED]/25 px-3.5 text-xs font-bold text-[var(--text-primary)] transition hover:brightness-115 cursor-pointer"
+              disabled={rouletteSpinning}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#0066FF]/40 bg-[#0066FF]/15 px-3.5 text-xs font-bold text-[var(--accent-primary-text)] transition hover:bg-[#0066FF]/25 disabled:opacity-60 cursor-pointer"
             >
-              <Dices className="h-3.5 w-3.5 text-purple-300" aria-hidden="true" />
-              O que ver hoje?
+              <Dices
+                className={`h-3.5 w-3.5 text-[#4d94ff] ${rouletteSpinning ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              Roleta: {rouletteCategoryLabel[category]}
             </button>
           </div>
         </section>
-      ) : null}
+      ) : (
+        <div className="flex items-center justify-end">
+          <button
+            type="button"
+            onClick={spinRoulette}
+            disabled={rouletteSpinning}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#0066FF]/40 bg-[#0066FF]/15 px-4 text-xs font-bold text-[var(--accent-primary-text)] transition hover:bg-[#0066FF]/25 disabled:opacity-60 cursor-pointer"
+          >
+            <Dices
+              className={`h-3.5 w-3.5 text-[#4d94ff] ${rouletteSpinning ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            Roleta: {rouletteCategoryLabel[category]}
+          </button>
+        </div>
+      )}
 
       {/* Grid de Cards */}
       {loading ? (
@@ -1016,7 +994,7 @@ export function CatalogExplorer({
             <button
               type="button"
               onClick={() => setStatusFilter("all")}
-              className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#7C3AED] px-4 text-xs font-bold text-white shadow-md transition hover:brightness-110 cursor-pointer"
+              className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0066FF] px-5 text-xs font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.55)] transition hover:bg-[#1a75ff] cursor-pointer"
             >
               Mostrar todos
             </button>
@@ -1024,7 +1002,7 @@ export function CatalogExplorer({
             <button
               type="button"
               onClick={handleClearFilters}
-              className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#7C3AED] px-4 text-xs font-bold text-white shadow-md transition hover:brightness-110 cursor-pointer"
+              className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0066FF] px-5 text-xs font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.55)] transition hover:bg-[#1a75ff] cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Limpar filtros
@@ -1083,8 +1061,11 @@ export function CatalogExplorer({
           >
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
               <div className="flex items-center gap-2">
-                <Dices className="h-4 w-4 text-purple-400" aria-hidden="true" />
-                <span className="text-xs font-bold uppercase tracking-wider text-purple-300">
+                <Dices
+                  className={`h-4 w-4 text-[#4d94ff] ${rouletteSpinning ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary-text)]">
                   {roulettePick.sourceLabel}
                 </span>
               </div>
@@ -1129,15 +1110,20 @@ export function CatalogExplorer({
                 <button
                   type="button"
                   onClick={spinRoulette}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-overlay)] cursor-pointer"
+                  disabled={rouletteSpinning}
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-card)] disabled:opacity-60 cursor-pointer"
                 >
-                  <Dices className="h-3.5 w-3.5" />
-                  Sortear outro
+                  <Dices className={`h-3.5 w-3.5 ${rouletteSpinning ? "animate-spin" : ""}`} />
+                  {rouletteSpinning ? "Sorteando..." : "Sortear outro"}
                 </button>
                 <Link
-                  href={`/media/${roulettePick.mediaType}/${roulettePick.externalId}`}
+                  href={
+                    roulettePick.mediaType === "person"
+                      ? `/person/${roulettePick.externalId}`
+                      : `/media/${roulettePick.mediaType}/${roulettePick.externalId}`
+                  }
                   onClick={() => setRoulettePick(null)}
-                  className="inline-flex h-10 items-center justify-center rounded-xl bg-gradient-to-r from-[#2563EB] to-[#7C3AED] px-3 text-xs font-bold text-white shadow-md transition hover:brightness-110"
+                  className="inline-flex h-10 items-center justify-center rounded-full bg-[#0066FF] px-4 text-xs font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.55)] transition hover:bg-[#1a75ff]"
                 >
                   Abrir detalhes
                 </Link>

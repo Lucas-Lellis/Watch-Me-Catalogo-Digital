@@ -1,27 +1,42 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Bookmark,
   BookOpen,
   CheckCircle2,
   Clock,
+  Eye,
   Film,
   Gamepad2,
   Heart,
+  Loader2,
   Star,
   Tv,
   User,
+  X,
   XCircle,
 } from "lucide-react";
 import { getUserLogKey, useApp } from "@/components/app-providers";
-import { getMediaTypeLabel, getStatusLabel, type UnifiedMediaItem } from "@/lib/types";
+import {
+  getMediaTypeLabel,
+  getStatusLabel,
+  type LogStatus,
+  type UnifiedMediaItem,
+} from "@/lib/types";
+
+const QUICK_RATINGS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] as const;
 
 export function MediaCard({ item }: { item: UnifiedMediaItem }) {
   const { user, userLogs, upsertUserLog, removeUserLog, toast } = useApp();
   const userLog = userLogs[getUserLogKey(item.mediaType, item.externalId)];
-  const [busyAction, setBusyAction] = useState<"backlog" | "fav" | null>(null);
+  const [busyAction, setBusyAction] = useState<"backlog" | "fav" | "modal" | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [draftStatus, setDraftStatus] = useState<LogStatus>("completed");
+  const [draftRating, setDraftRating] = useState<number | null>(null);
+  const [draftFavorite, setDraftFavorite] = useState(false);
 
   async function handleQuickBacklog(e: React.MouseEvent) {
     e.preventDefault();
@@ -88,10 +103,88 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
     }
   }
 
+  function openQuickModal(e: React.MouseEvent, mode: "seen" | "fav") {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user || busyAction) return;
+    if (mode === "seen") {
+      setDraftStatus(userLog?.status && userLog.status !== "backlog" ? userLog.status : "completed");
+      setDraftRating(userLog?.rating ?? null);
+      setDraftFavorite(userLog?.isFavorite ?? false);
+    } else {
+      // Favoritar nunca joga automaticamente para "Quero Ver" — padrão é concluído (Assistido/Jogado/Lido)
+      setDraftStatus(userLog?.status && userLog.status !== "backlog" ? userLog.status : "completed");
+      setDraftRating(userLog?.rating ?? null);
+      setDraftFavorite(true);
+    }
+    setQuickOpen(true);
+  }
+
+  async function handleSaveQuickModal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user || busyAction) return;
+    setBusyAction("modal");
+    try {
+      const res = await fetch("/api/logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaType: item.mediaType,
+          externalId: item.externalId,
+          titleSnapshot: item.title,
+          posterSnapshot: item.posterUrl,
+          status: draftStatus,
+          rating: draftRating,
+          review: userLog?.review ?? null,
+          isFavorite: draftFavorite,
+        }),
+      });
+      const json = (await res.json()) as {
+        log?: {
+          id: string;
+          status: LogStatus;
+          rating: number | null;
+          review: string | null;
+          isFavorite: boolean;
+        };
+      };
+      if (res.ok && json.log) {
+        upsertUserLog(item.mediaType, item.externalId, {
+          id: json.log.id,
+          mediaType: item.mediaType,
+          externalId: item.externalId,
+          titleSnapshot: item.title,
+          posterSnapshot: item.posterUrl,
+          status: json.log.status,
+          rating: json.log.rating,
+          review: json.log.review,
+          isFavorite: json.log.isFavorite,
+        });
+        toast(
+          `${getStatusLabel(item.mediaType, json.log.status)}${
+            json.log.rating !== null ? ` · ★ ${json.log.rating.toFixed(1)}` : ""
+          } salvo!`
+        );
+        setQuickOpen(false);
+      }
+    } catch {
+      toast("Não foi possível salvar no diário.", "error");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function handleQuickFavorite(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
     if (!user || busyAction) return;
+
+    // Para filmes, séries, jogos e livros: se ainda não é favorito, abre o popup rápido de avaliação + status
+    if (item.mediaType !== "person" && !(userLog?.isFavorite ?? false)) {
+      openQuickModal(e, "fav");
+      return;
+    }
+
     setBusyAction("fav");
     try {
       const nextFav = !(userLog?.isFavorite ?? false);
@@ -103,7 +196,7 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
           externalId: item.externalId,
           titleSnapshot: item.title,
           posterSnapshot: item.posterUrl,
-          status: userLog?.status ?? (item.mediaType === "person" ? "completed" : "backlog"),
+          status: userLog?.status ?? "completed",
           rating: userLog?.rating ?? null,
           review: userLog?.review ?? null,
           isFavorite: nextFav,
@@ -222,6 +315,7 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
   const StatusIcon = statusMeta?.icon;
 
   return (
+    <>
     <Link
       href={href}
       className={`media-card media-card-interactive shimmer-top ${shimmerClass} ${
@@ -259,37 +353,53 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
           {item.subtitle || getMediaTypeLabel(item.mediaType)}
         </span>
 
-        {/* Ações rápidas em 1 clique (Quero Ver / Favorito) */}
+        {/* Ações rápidas (Olhinho Já Vi / Quero Ver / Favorito) */}
         {user ? (
           <div className="absolute top-10 right-2.5 flex flex-col gap-1.5 opacity-95 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
             {item.mediaType !== "person" ? (
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={handleQuickBacklog}
-                aria-label={getStatusLabel(item.mediaType, "backlog")}
-                title={getStatusLabel(item.mediaType, "backlog")}
-                className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition cursor-pointer ${
-                  userLog?.status === "backlog"
-                    ? "border-amber-400/70 bg-amber-500/85 text-white shadow-md"
-                    : "border-white/20 bg-black/70 text-white/85 hover:border-amber-400/60 hover:bg-amber-500/30 hover:text-amber-200"
-                }`}
-              >
-                <Bookmark
-                  className={`h-3.5 w-3.5 ${userLog?.status === "backlog" ? "fill-current" : ""}`}
-                />
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={(e) => openQuickModal(e, "seen")}
+                  aria-label={getStatusLabel(item.mediaType, "completed")}
+                  title={`Marcar como ${getStatusLabel(item.mediaType, "completed")} e avaliar`}
+                  className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition cursor-pointer ${
+                    userLog?.status === "completed"
+                      ? "border-emerald-400/75 bg-emerald-500/90 text-white shadow-md"
+                      : "border-white/20 bg-black/70 text-white/85 hover:border-emerald-400/60 hover:bg-emerald-500/30 hover:text-emerald-200"
+                  }`}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={handleQuickBacklog}
+                  aria-label={getStatusLabel(item.mediaType, "backlog")}
+                  title={getStatusLabel(item.mediaType, "backlog")}
+                  className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition cursor-pointer ${
+                    userLog?.status === "backlog"
+                      ? "border-amber-400/70 bg-amber-500/85 text-white shadow-md"
+                      : "border-white/20 bg-black/70 text-white/85 hover:border-amber-400/60 hover:bg-amber-500/30 hover:text-amber-200"
+                  }`}
+                >
+                  <Bookmark
+                    className={`h-3.5 w-3.5 ${userLog?.status === "backlog" ? "fill-current" : ""}`}
+                  />
+                </button>
+              </>
             ) : null}
             <button
               type="button"
               disabled={busyAction !== null}
               onClick={handleQuickFavorite}
               aria-label={userLog?.isFavorite ? "Remover dos favoritos" : "Favoritar"}
-              title={userLog?.isFavorite ? "Remover dos favoritos" : "Favoritar"}
+              title={userLog?.isFavorite ? "Remover dos favoritos" : "Favoritar e avaliar"}
               className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition cursor-pointer ${
                 userLog?.isFavorite
-                  ? "border-fuchsia-400/70 bg-fuchsia-500/85 text-white shadow-md"
-                  : "border-white/20 bg-black/70 text-white/85 hover:border-fuchsia-400/60 hover:bg-fuchsia-500/30 hover:text-fuchsia-200"
+                  ? "border-rose-400/75 bg-rose-500/90 text-white shadow-md"
+                  : "border-white/20 bg-black/70 text-white/85 hover:border-rose-400/60 hover:bg-rose-500/30 hover:text-rose-200"
               }`}
             >
               <Heart className={`h-3.5 w-3.5 ${userLog?.isFavorite ? "fill-current" : ""}`} />
@@ -349,5 +459,142 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
         </div>
       </div>
     </Link>
+
+    {quickOpen && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Avaliar ${item.title}`}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+            onClick={() => setQuickOpen(false)}
+          >
+            <form
+              onSubmit={(e) => void handleSaveQuickModal(e)}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm overflow-hidden rounded-3xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary-text)]">
+                    Registro rápido
+                  </p>
+                  <h3 className="truncate font-display text-base font-extrabold text-[var(--text-primary)]">
+                    {item.title}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuickOpen(false)}
+                  aria-label="Fechar"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-4 p-5">
+                {/* Status */}
+                <div className="space-y-1.5">
+                  <span className="text-xs font-bold text-[var(--text-muted)] uppercase">
+                    Status
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(["completed", "in_progress", "backlog", "dropped"] as const).map((st) => {
+                      const active = draftStatus === st;
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setDraftStatus(st)}
+                          className={`h-9 rounded-full border px-3 text-xs font-bold transition cursor-pointer ${
+                            active
+                              ? "border-[#0066FF] bg-[#0066FF] text-white shadow-[0_4px_14px_-4px_rgba(0,102,255,0.6)]"
+                              : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {getStatusLabel(item.mediaType, st)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Avaliação 0.5 a 5.0 */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[var(--text-muted)] uppercase">
+                      Sua nota
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDraftRating(null)}
+                      className="font-mono text-xs font-bold text-[var(--accent-primary-text)] hover:underline cursor-pointer"
+                    >
+                      {draftRating !== null ? `★ ${draftRating.toFixed(1)} (limpar)` : "Sem nota"}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {QUICK_RATINGS.map((val) => {
+                      const active = draftRating === val;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => setDraftRating(active ? null : val)}
+                          className={`inline-flex h-8 items-center justify-center gap-0.5 rounded-full border font-mono text-[11px] font-bold tabular-nums transition cursor-pointer ${
+                            active
+                              ? "border-amber-400 bg-amber-400/20 text-amber-300"
+                              : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-amber-400/50 hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          <Star
+                            className={`h-2.5 w-2.5 ${active ? "fill-amber-400 text-amber-400" : ""}`}
+                          />
+                          {val.toFixed(1)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Favoritar toggle */}
+                <button
+                  type="button"
+                  onClick={() => setDraftFavorite((v) => !v)}
+                  className={`flex h-10 w-full items-center justify-center gap-2 rounded-full border text-xs font-bold transition cursor-pointer ${
+                    draftFavorite
+                      ? "border-rose-400/60 bg-rose-500/15 text-rose-300"
+                      : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  <Heart className={`h-3.5 w-3.5 ${draftFavorite ? "fill-rose-400 text-rose-400" : ""}`} />
+                  {draftFavorite ? "Marcado como Favorito" : "Marcar como Favorito"}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] px-5 py-3.5">
+                <button
+                  type="button"
+                  onClick={() => setQuickOpen(false)}
+                  className="h-10 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-card)] cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={busyAction === "modal"}
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#0066FF] text-xs font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.55)] transition hover:bg-[#1a75ff] disabled:opacity-50 cursor-pointer"
+                >
+                  {busyAction === "modal" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Salvar
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )
+      : null}
+    </>
   );
 }
