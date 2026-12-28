@@ -14,6 +14,16 @@ export interface WatchProvider {
   url?: string;
 }
 
+export type ReviewReactionKind = "helpful" | "funny" | "insightful";
+
+export type SteamConsensusTone = "overwhelming" | "positive" | "mixed" | "negative";
+
+export interface SteamConsensus {
+  label: string;
+  positivePct: number;
+  tone: SteamConsensusTone;
+}
+
 export interface UnifiedMediaItem {
   mediaType: MediaType;
   externalId: string;
@@ -21,7 +31,11 @@ export interface UnifiedMediaItem {
   subtitle?: string;
   posterUrl: string | null;
   backdropUrl?: string | null;
-  rating: number | null; // 0-10 normalized
+  rating: number | null; // 0-10 normalized (weighted when community votes exist)
+  apiRating?: number | null; // 0-10 original API rating
+  communityRating?: number | null; // 0-10 normalized community average
+  communityVotes?: number;
+  consensus?: SteamConsensus | null;
   releaseDate: string | null;
   year: string | null;
   genres: string[];
@@ -97,6 +111,124 @@ export interface SessionUser {
   username: string;
   name: string;
   avatarColor: string;
+}
+
+export interface CommunityAuthorDto {
+  id: string;
+  username: string;
+  name: string;
+  avatarColor: string;
+}
+
+export interface ReviewReactionCounts {
+  helpful: number;
+  funny: number;
+  insightful: number;
+}
+
+export interface CommunityReviewDto {
+  id: string;
+  mediaType: MediaType;
+  externalId: string;
+  titleSnapshot: string;
+  posterSnapshot: string | null;
+  status: LogStatus;
+  rating: number | null; // 0.5-5.0
+  review: string | null;
+  isFavorite: boolean;
+  loggedAt: string;
+  updatedAt: string;
+  author: CommunityAuthorDto;
+  reactions: ReviewReactionCounts;
+  viewerReactions: ReviewReactionKind[];
+}
+
+export interface MediaCommunityBreakdownDto {
+  mediaType: MediaType;
+  externalId: string;
+  apiRating: number | null;
+  communityRating5: number | null;
+  communityRating10: number | null;
+  communityVotes: number;
+  weightedRating: number | null;
+  priorWeight: number;
+  consensus: SteamConsensus | null;
+  favoritesCount: number;
+  distribution: Array<{ star: number; count: number }>;
+  reviews: CommunityReviewDto[];
+}
+
+export interface LeagueInfo {
+  id: "bronze" | "prata" | "ouro" | "safira" | "rubi" | "obsidiana";
+  name: string;
+  minXp: number;
+  nextMinXp: number | null;
+  color: string;
+}
+
+export interface MemberBadge {
+  id: string;
+  label: string;
+  description: string;
+  unlocked: boolean;
+}
+
+export interface CommunityMemberDto {
+  id: string;
+  username: string;
+  name: string;
+  avatarColor: string;
+  xp: number;
+  league: LeagueInfo;
+  streakDays: number;
+  totalLogs: number;
+  reviewsCount: number;
+  favoritesCount: number;
+  helpfulReceived: number;
+  avgRating5: number | null;
+  badges: MemberBadge[];
+}
+
+export interface CommunityTopMediaDto {
+  mediaType: MediaType;
+  externalId: string;
+  title: string;
+  posterUrl: string | null;
+  communityRating5: number;
+  communityRating10: number;
+  communityVotes: number;
+  favoritesCount: number;
+  reviewsCount: number;
+  consensus: SteamConsensus | null;
+}
+
+export interface CommunityPublicListDto {
+  id: string;
+  title: string;
+  description: string | null;
+  createdAt: string;
+  author: CommunityAuthorDto;
+  itemsCount: number;
+  previewItems: Array<{
+    mediaType: MediaType;
+    externalId: string;
+    titleSnapshot: string;
+    posterSnapshot: string | null;
+  }>;
+}
+
+export interface CommunityHubDto {
+  stats: {
+    membersCount: number;
+    totalLogs: number;
+    totalReviews: number;
+    totalReactions: number;
+  };
+  viewerProfile: CommunityMemberDto | null;
+  leaderboard: CommunityMemberDto[];
+  feed: CommunityReviewDto[];
+  topMedia: CommunityTopMediaDto[];
+  publicLists: CommunityPublicListDto[];
 }
 
 export function getStatusLabel(mediaType: MediaType, status: LogStatus): string {

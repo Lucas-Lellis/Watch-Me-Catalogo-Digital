@@ -8,11 +8,13 @@ import {
   Moon,
   Sun,
   User,
+  Users,
 } from "lucide-react";
 import { useApp } from "@/components/app-providers";
 
 const NAV_ITEMS = [
   { href: "/", label: "Explorar", shortLabel: "Explorar", icon: Compass },
+  { href: "/comunidade", label: "Comunidade", shortLabel: "Social", icon: Users },
   { href: "/perfil", label: "Diário & Listas", shortLabel: "Diário", icon: Bookmark },
   { href: "/login", label: "Perfil", shortLabel: "Perfil", icon: User },
 ];
@@ -101,10 +103,10 @@ export function AppNav() {
       {/* Bottom Tab Bar flutuante em pílula Impact Mobile */}
       <nav
         aria-label="Navegação móvel"
-        className="fixed inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-sm rounded-full border border-[var(--border-strong)] p-1.5 shadow-[0_18px_42px_-12px_rgba(0,0,0,0.55)] md:hidden"
+        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-full border border-[var(--border-strong)] p-1.5 shadow-[0_18px_42px_-12px_rgba(0,0,0,0.55)] md:hidden"
         style={{ backgroundColor: "var(--surface-header)" }}
       >
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-4 gap-1">
           {NAV_ITEMS.map(({ href, label, shortLabel, icon: Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
@@ -112,14 +114,14 @@ export function AppNav() {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex min-h-[46px] items-center justify-center gap-2 rounded-full text-xs font-bold transition-all duration-150 active:scale-95 ${
+                className={`relative flex min-h-[46px] items-center justify-center gap-1.5 rounded-full text-[11px] font-bold transition-all duration-150 active:scale-95 ${
                   active
                     ? "bg-[#0066FF] text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.55)]"
                     : "text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span>{shortLabel ?? label}</span>
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{shortLabel ?? label}</span>
               </Link>
             );
           })}

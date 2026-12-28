@@ -13,8 +13,12 @@ import {
   Tv2,
 } from "lucide-react";
 import { LogDrawer } from "@/components/log-drawer";
+import { MediaCommunitySection } from "@/components/media-community-section";
 import { getOpenLibraryBookDetail } from "@/lib/books";
+import { getConsensusBadgeClass } from "@/lib/community-ratings";
 import { getRawgGameDetail } from "@/lib/rawg";
+import { getSessionUser } from "@/lib/server/auth";
+import { getMediaCommunityBreakdown } from "@/lib/server/community";
 import { getTmdbMediaDetail } from "@/lib/tmdb";
 import { getMediaTypeLabel } from "@/lib/types";
 
@@ -38,6 +42,24 @@ export default async function MediaDetailPage({
   if (!detail) {
     notFound();
   }
+
+  const viewer = await getSessionUser();
+  const community = await getMediaCommunityBreakdown({
+    mediaType: detail.mediaType,
+    externalId: detail.externalId,
+    apiRating: detail.rating,
+    viewerUserId: viewer?.id ?? null,
+  });
+
+  const displayRating = community.weightedRating ?? detail.rating;
+  const sourceLabel =
+    detail.source === "rawg"
+      ? "RAWG / Metacritic"
+      : detail.source === "openlibrary"
+        ? "Open Library"
+        : detail.source === "tmdb"
+          ? "TMDB"
+          : "Catálogo";
 
   const TypeIcon =
     type === "movie"
@@ -96,10 +118,31 @@ export default async function MediaDetailPage({
                 <TypeIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 {getMediaTypeLabel(detail.mediaType)}
               </span>
-              {detail.rating !== null ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/20 px-3 py-1 font-mono text-xs font-bold tabular-nums text-emerald-300">
+              {displayRating !== null ? (
+                <span
+                  title={
+                    community.communityVotes > 0
+                      ? `Média ponderada: ${community.communityVotes} voto(s) da comunidade + ${sourceLabel}`
+                      : `Nota ${sourceLabel}`
+                  }
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/20 px-3 py-1 font-mono text-xs font-bold tabular-nums text-emerald-300"
+                >
                   <Star className="h-3.5 w-3.5 fill-emerald-400 text-emerald-400" />
-                  {detail.rating.toFixed(1)} / 10
+                  {displayRating.toFixed(1)} / 10
+                  {community.communityVotes > 0 ? (
+                    <span className="ml-0.5 text-[10px] font-semibold text-emerald-200/90">
+                      · {community.communityVotes} {community.communityVotes === 1 ? "voto" : "votos"}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+              {community.consensus ? (
+                <span
+                  className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${getConsensusBadgeClass(
+                    community.consensus
+                  )}`}
+                >
+                  {community.consensus.label}
                 </span>
               ) : null}
               {detail.year ? (
@@ -274,6 +317,8 @@ export default async function MediaDetailPage({
               </div>
             </section>
           ) : null}
+
+          <MediaCommunitySection initialData={community} sourceLabel={sourceLabel} />
         </div>
 
         {/* Coluna Direita: Diário & Avaliação (Letterboxd) */}

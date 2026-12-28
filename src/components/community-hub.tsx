@@ -1,0 +1,882 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Award,
+  BookOpen,
+  Compass,
+  Crown,
+  Film,
+  Flame,
+  Gamepad2,
+  Heart,
+  Laugh,
+  Lightbulb,
+  ListChecks,
+  LogIn,
+  MessageSquare,
+  Sparkles,
+  Star,
+  ThumbsUp,
+  Trophy,
+  Tv,
+  Users,
+  Zap,
+} from "lucide-react";
+import { useApp } from "@/components/app-providers";
+import { getConsensusBadgeClass } from "@/lib/community-ratings";
+import {
+  getMediaTypeLabel,
+  getStatusLabel,
+  type CommunityHubDto,
+  type MediaType,
+  type ReviewReactionKind,
+} from "@/lib/types";
+
+type CommunityTab = "feed" | "league" | "top" | "lists";
+type FeedMediaFilter = "all" | "movie" | "tv" | "game" | "book";
+
+function formatRelativeTime(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const minutes = Math.max(1, Math.floor(diffMs / 60000));
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `há ${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `há ${days}d`;
+  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+}
+
+function getMediaHref(mediaType: MediaType, externalId: string): string {
+  return mediaType === "person"
+    ? `/person/${externalId}`
+    : `/media/${mediaType}/${externalId}`;
+}
+
+function MediaIcon({ type, className }: { type: MediaType; className?: string }) {
+  if (type === "movie") return <Film className={className} aria-hidden="true" />;
+  if (type === "tv") return <Tv className={className} aria-hidden="true" />;
+  if (type === "game") return <Gamepad2 className={className} aria-hidden="true" />;
+  return <BookOpen className={className} aria-hidden="true" />;
+}
+
+export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) {
+  const { user, toast } = useApp();
+  const [data, setData] = useState<CommunityHubDto>(initialData);
+  const [activeTab, setActiveTab] = useState<CommunityTab>("feed");
+  const [mediaFilter, setMediaFilter] = useState<FeedMediaFilter>("all");
+  const [onlyWithReview, setOnlyWithReview] = useState(false);
+  const [busyReactionKey, setBusyReactionKey] = useState<string | null>(null);
+
+  const filteredFeed = useMemo(() => {
+    return data.feed.filter((item) => {
+      if (mediaFilter !== "all" && item.mediaType !== mediaFilter) return false;
+      if (onlyWithReview && !item.review?.trim()) return false;
+      return true;
+    });
+  }, [data.feed, mediaFilter, onlyWithReview]);
+
+  async function handleReaction(logId: string, reaction: ReviewReactionKind) {
+    if (!user) {
+      toast("Entre na sua conta para reagir às reviews.", "info");
+      return;
+    }
+    if (busyReactionKey) return;
+    setBusyReactionKey(`${logId}:${reaction}`);
+
+    try {
+      const res = await fetch("/api/community/reactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ logId, reaction }),
+      });
+      if (!res.ok) {
+        toast("Não foi possível registrar sua reação.", "error");
+        return;
+      }
+      const json = (await res.json()) as {
+        logId: string;
+        reactions: { helpful: number; funny: number; insightful: number };
+        viewerReactions: ReviewReactionKind[];
+      };
+
+      setData((prev) => ({
+        ...prev,
+        feed: prev.feed.map((item) =>
+          item.id === json.logId
+            ? {
+                ...item,
+                reactions: json.reactions,
+                viewerReactions: json.viewerReactions,
+              }
+            : item
+        ),
+      }));
+    } catch {
+      toast("Erro de conexão ao enviar reação.", "error");
+    } finally {
+      setBusyReactionKey(null);
+    }
+  }
+
+  const viewer = data.viewerProfile;
+  const leagueProgressPct = useMemo(() => {
+    if (!viewer) return 0;
+    if (viewer.league.nextMinXp === null) return 100;
+    const span = viewer.league.nextMinXp - viewer.league.minXp;
+    const current = viewer.xp - viewer.league.minXp;
+    return Math.max(4, Math.min(100, Math.round((current / Math.max(1, span)) * 100)));
+  }, [viewer]);
+
+  const unlockedBadgesCount = viewer
+    ? viewer.badges.filter((b) => b.unlocked).length
+    : 0;
+
+  return (
+    <main className="mx-auto max-w-6xl space-y-6 px-4 pt-5 pb-24 sm:px-6 md:pb-12">
+      {/* Hero estilo Duolingo + Watch Me */}
+      <section className="media-hero rounded-3xl p-5 text-white sm:p-7">
+        <div className="relative z-10 grid gap-6 lg:grid-cols-[1.25fr_0.75fr] lg:items-center">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wider text-sky-200 uppercase">
+              <Users className="h-3.5 w-3.5" aria-hidden="true" />
+              Comunidade Watch Me
+            </div>
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
+              Avalie, suba de liga e descubra o que a galera está curtindo.
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-slate-300">
+              Suas notas entram na <strong className="text-white">média ponderada</strong> junto com
+              TMDB, RAWG e Open Library. Escreva reviews, ganhe reações úteis e mantenha sua ofensiva ativa.
+            </p>
+
+            {/* KPIs globais da comunidade */}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-1 font-mono text-xs font-bold tabular-nums text-slate-100">
+                <Users className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                {data.stats.membersCount} {data.stats.membersCount === 1 ? "membro" : "membros"}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-1 font-mono text-xs font-bold tabular-nums text-slate-100">
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+                {data.stats.totalLogs} registros
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-1 font-mono text-xs font-bold tabular-nums text-slate-100">
+                <MessageSquare className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                {data.stats.totalReviews} reviews
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-1 font-mono text-xs font-bold tabular-nums text-slate-100">
+                <ThumbsUp className="h-3.5 w-3.5 text-purple-400" aria-hidden="true" />
+                {data.stats.totalReactions} reações
+              </span>
+            </div>
+          </div>
+
+          {/* Cartão pessoal Duolingo (Liga + Ofensiva + XP) */}
+          {viewer ? (
+            <div className="rounded-2xl border border-white/15 bg-black/40 p-4 backdrop-blur-md">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-extrabold text-white shadow-md ring-2 ring-white/20"
+                    style={{ backgroundColor: viewer.avatarColor }}
+                  >
+                    {viewer.name.charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-sm font-extrabold text-white">
+                      {viewer.name}
+                    </p>
+                    <p
+                      className="inline-flex items-center gap-1 text-xs font-bold"
+                      style={{ color: viewer.league.color }}
+                    >
+                      <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                      {viewer.league.name}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1 font-mono text-xs font-extrabold tabular-nums text-amber-300">
+                  <Flame className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
+                  {viewer.streakDays}d
+                </div>
+              </div>
+
+              {/* Barra de XP para próxima liga */}
+              <div className="mt-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="inline-flex items-center gap-1 font-mono font-bold tabular-nums text-sky-300">
+                    <Zap className="h-3.5 w-3.5 fill-sky-400 text-sky-400" aria-hidden="true" />
+                    {viewer.xp} XP
+                  </span>
+                  <span className="font-mono text-[11px] tabular-nums text-slate-300">
+                    {viewer.league.nextMinXp !== null
+                      ? `Faltam ${Math.max(0, viewer.league.nextMinXp - viewer.xp)} XP`
+                      : "Liga Máxima"}
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#0066FF] via-sky-400 to-emerald-400 transition-all duration-500"
+                    style={{ width: `${leagueProgressPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-3.5 flex items-center justify-between border-t border-white/10 pt-3 text-[11px] text-slate-300">
+                <span className="inline-flex items-center gap-1 font-semibold">
+                  <Award className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                  {unlockedBadgesCount}/{viewer.badges.length} conquistas
+                </span>
+                <span className="font-mono tabular-nums">
+                  {viewer.reviewsCount} reviews · {viewer.helpfulReceived} úteis
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-white/15 bg-black/40 p-5 backdrop-blur-md">
+              <p className="font-display text-base font-extrabold text-white">
+                Entre na Liga Watch Me
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                Avalie obras, ganhe XP por cada review, desbloqueie conquistas e acompanhe sua ofensiva diária.
+              </p>
+              <Link
+                href="/login"
+                className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-[#0066FF] px-5 text-xs font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.65)] transition hover:bg-[#1a75ff]"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                Entrar ou Criar Conta
+              </Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Navegação por Abas */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Seções da comunidade"
+          className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-1"
+        >
+          {(
+            [
+              { id: "feed", label: "Feed & Reviews", icon: MessageSquare },
+              { id: "league", label: "Liga & Ranking", icon: Trophy },
+              { id: "top", label: "Top Comunidade", icon: Sparkles },
+              { id: "lists", label: "Listas Públicas", icon: ListChecks },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition cursor-pointer ${
+                  active
+                    ? "bg-[#0066FF] text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.55)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <Link
+          href="/"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[var(--accent-primary-border)] hover:text-[var(--text-primary)]"
+        >
+          <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+          Explorar para avaliar
+        </Link>
+      </div>
+
+      {/* ABA 1: FEED (Letterboxd + Steam) */}
+      {activeTab === "feed" ? (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: "all", label: "Todos" },
+                  { id: "movie", label: "Filmes" },
+                  { id: "tv", label: "Séries" },
+                  { id: "game", label: "Jogos" },
+                  { id: "book", label: "Livros" },
+                ] as const
+              ).map((chip) => {
+                const active = mediaFilter === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setMediaFilter(chip.id)}
+                    className={`h-8 rounded-full border px-3.5 text-xs font-bold transition cursor-pointer ${
+                      active
+                        ? "border-transparent bg-[#0066FF] text-white"
+                        : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOnlyWithReview((v) => !v)}
+              aria-pressed={onlyWithReview}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition cursor-pointer ${
+                onlyWithReview
+                  ? "border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)]"
+                  : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+              Só com review escrita
+            </button>
+          </div>
+
+          {filteredFeed.length === 0 ? (
+            <div className="media-card rounded-3xl p-8 text-center">
+              <p className="font-display text-base font-bold text-[var(--text-primary)]">
+                Nenhuma atividade encontrada neste filtro
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Avalie um filme, série, jogo ou livro no catálogo para aparecer no feed da comunidade.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-2">
+              {filteredFeed.map((item) => {
+                const href = getMediaHref(item.mediaType, item.externalId);
+                const recommended = item.rating !== null && item.rating >= 3.5;
+                const notRecommended = item.rating !== null && item.rating < 2.5;
+
+                return (
+                  <article
+                    key={item.id}
+                    className="media-card shimmer-top shimmer-blue flex flex-col justify-between gap-3 rounded-3xl p-4"
+                  >
+                    <div className="space-y-3">
+                      {/* Cabeçalho: Autor + Tempo */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-display text-sm font-extrabold text-white shadow-sm"
+                            style={{ backgroundColor: item.author.avatarColor }}
+                          >
+                            {item.author.name.charAt(0).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate font-display text-sm font-bold text-[var(--text-primary)]">
+                              {item.author.name}
+                            </p>
+                            <p className="truncate text-[11px] text-[var(--text-muted)]">
+                              {getStatusLabel(item.mediaType, item.status)} ·{" "}
+                              {formatRelativeTime(item.updatedAt)}
+                            </p>
+                          </div>
+                        </div>
+
+                        {recommended ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400">
+                            <ThumbsUp className="h-3 w-3" aria-hidden="true" />
+                            Recomenda
+                          </span>
+                        ) : notRecommended ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-300">
+                            Não recomenda
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {/* Obra (Poster + Título + Nota) */}
+                      <div className="flex gap-3">
+                        <Link
+                          href={href}
+                          className="h-24 w-16 shrink-0 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]"
+                        >
+                          {item.posterSnapshot ? (
+                            <img
+                              src={item.posterSnapshot}
+                              alt={item.titleSnapshot}
+                              className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
+                              <MediaIcon type={item.mediaType} className="h-5 w-5" />
+                            </div>
+                          )}
+                        </Link>
+
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <Link
+                            href={href}
+                            className="font-display line-clamp-2 text-base font-extrabold leading-snug text-[var(--text-primary)] hover:text-[var(--accent-primary-text)]"
+                          >
+                            {item.titleSnapshot}
+                          </Link>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                              <MediaIcon type={item.mediaType} className="h-3 w-3" />
+                              {getMediaTypeLabel(item.mediaType)}
+                            </span>
+                            {item.rating !== null ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-extrabold tabular-nums text-amber-300">
+                                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                                {item.rating.toFixed(1)}
+                              </span>
+                            ) : null}
+                            {item.isFavorite ? (
+                              <Heart
+                                className="h-3.5 w-3.5 fill-rose-400 text-rose-400"
+                                aria-label="Favorito"
+                              />
+                            ) : null}
+                          </div>
+
+                          {item.review ? (
+                            <p className="line-clamp-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+                              &ldquo;{item.review}&rdquo;
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Reações Steam */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(
+                          [
+                            { id: "helpful", label: "Útil", icon: ThumbsUp },
+                            { id: "funny", label: "Engraçado", icon: Laugh },
+                            { id: "insightful", label: "Genial", icon: Lightbulb },
+                          ] as const
+                        ).map((btn) => {
+                          const active = item.viewerReactions.includes(btn.id);
+                          const count = item.reactions[btn.id];
+                          const Icon = btn.icon;
+                          return (
+                            <button
+                              key={btn.id}
+                              type="button"
+                              disabled={busyReactionKey !== null}
+                              onClick={() => void handleReaction(item.id, btn.id)}
+                              aria-pressed={active}
+                              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition cursor-pointer ${
+                                active
+                                  ? "border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)]"
+                                  : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                              }`}
+                            >
+                              <Icon className="h-3 w-3" aria-hidden="true" />
+                              <span>{btn.label}</span>
+                              {count > 0 ? (
+                                <span className="font-mono tabular-nums">{count}</span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <Link
+                        href={href}
+                        className="text-[11px] font-bold text-[var(--accent-primary-text)] hover:underline"
+                      >
+                        Ver obra →
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {/* ABA 2: LIGA & RANKING (Duolingo + Conquistas Steam) */}
+      {activeTab === "league" ? (
+        <section className="space-y-6">
+          {/* Pódio Top 3 */}
+          {data.leaderboard.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-3">
+              {data.leaderboard.slice(0, 3).map((member, index) => {
+                const rank = index + 1;
+                const podiumStyle =
+                  rank === 1
+                    ? "shimmer-amber border-amber-400/35"
+                    : rank === 2
+                      ? "shimmer-blue border-slate-400/35"
+                      : "shimmer-purple border-orange-400/30";
+                const crownColor =
+                  rank === 1
+                    ? "text-amber-400"
+                    : rank === 2
+                      ? "text-slate-300"
+                      : "text-orange-400";
+
+                return (
+                  <div
+                    key={member.id}
+                    className={`media-card shimmer-top ${podiumStyle} flex flex-col justify-between gap-4 rounded-3xl p-5`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-extrabold text-white shadow-md"
+                          style={{ backgroundColor: member.avatarColor }}
+                        >
+                          {member.name.charAt(0).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-display text-base font-extrabold text-[var(--text-primary)]">
+                            {member.name}
+                          </p>
+                          <p
+                            className="text-xs font-bold"
+                            style={{ color: member.league.color }}
+                          >
+                            {member.league.name}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 font-mono text-sm font-extrabold ${crownColor}`}
+                      >
+                        <Crown className="h-4 w-4" aria-hidden="true" />#{rank}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-2.5 text-center">
+                      <div>
+                        <p className="font-mono text-sm font-extrabold tabular-nums text-[var(--accent-primary-text)]">
+                          {member.xp}
+                        </p>
+                        <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                          XP
+                        </p>
+                      </div>
+                      <div>
+                        <p className="inline-flex items-center justify-center gap-0.5 font-mono text-sm font-extrabold tabular-nums text-amber-400">
+                          <Flame className="h-3.5 w-3.5 fill-amber-400" />
+                          {member.streakDays}d
+                        </p>
+                        <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                          Ofensiva
+                        </p>
+                      </div>
+                      <div>
+                        <p className="font-mono text-sm font-extrabold tabular-nums text-[var(--text-primary)]">
+                          {member.totalLogs}
+                        </p>
+                        <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                          Logs
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          <div className="grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
+            {/* Tabela da Liga */}
+            <div className="media-card shimmer-top shimmer-blue rounded-3xl p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Trophy className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                  <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">
+                    Ranking da Comunidade
+                  </h2>
+                </div>
+                <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                  +15 XP log · +10 XP nota · +25 XP review
+                </span>
+              </div>
+
+              {data.leaderboard.length === 0 ? (
+                <p className="mt-4 text-xs text-[var(--text-muted)]">
+                  Nenhum membro pontuou ainda.
+                </p>
+              ) : (
+                <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
+                  {data.leaderboard.map((member, index) => {
+                    const isViewer = viewer?.id === member.id;
+                    return (
+                      <li
+                        key={member.id}
+                        className={`flex items-center justify-between gap-3 py-3 ${
+                          isViewer
+                            ? "-mx-3 rounded-2xl bg-[var(--accent-primary-soft)]/50 px-3"
+                            : ""
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="w-6 shrink-0 text-center font-mono text-xs font-extrabold tabular-nums text-[var(--text-muted)]">
+                            #{index + 1}
+                          </span>
+                          <span
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-display text-sm font-extrabold text-white"
+                            style={{ backgroundColor: member.avatarColor }}
+                          >
+                            {member.name.charAt(0).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="truncate font-display text-sm font-bold text-[var(--text-primary)]">
+                                {member.name}
+                              </p>
+                              {isViewer ? (
+                                <span className="rounded-full bg-[#0066FF] px-2 py-0.5 text-[10px] font-bold text-white">
+                                  Você
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                              <span style={{ color: member.league.color }} className="font-bold">
+                                {member.league.name}
+                              </span>{" "}
+                              · {member.totalLogs} logs · {member.reviewsCount} reviews
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-3">
+                          {member.streakDays > 0 ? (
+                            <span className="inline-flex items-center gap-0.5 font-mono text-xs font-bold tabular-nums text-amber-400">
+                              <Flame className="h-3.5 w-3.5 fill-amber-400" />
+                              {member.streakDays}d
+                            </span>
+                          ) : null}
+                          <span className="rounded-full border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] px-2.5 py-1 font-mono text-xs font-extrabold tabular-nums text-[var(--accent-primary-text)]">
+                            {member.xp} XP
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            {/* Conquistas (Steam + Duolingo Badges) */}
+            <div className="media-card shimmer-top shimmer-amber rounded-3xl p-5">
+              <div className="flex items-center gap-2">
+                <Award className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">
+                  Conquistas
+                </h2>
+              </div>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                {viewer
+                  ? `${unlockedBadgesCount} de ${viewer.badges.length} desbloqueadas`
+                  : "Entre na sua conta para acompanhar suas conquistas."}
+              </p>
+
+              <div className="mt-4 grid grid-cols-1 gap-2.5">
+                {(viewer?.badges ?? data.leaderboard[0]?.badges ?? []).map((badge) => (
+                  <div
+                    key={badge.id}
+                    className={`flex items-center justify-between gap-3 rounded-2xl border p-3 ${
+                      viewer && badge.unlocked
+                        ? "border-amber-400/40 bg-amber-500/10"
+                        : "border-[var(--border-subtle)] bg-[var(--surface-subtle)]/60 opacity-70"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-display text-sm font-bold text-[var(--text-primary)]">
+                        {badge.label}
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        {badge.description}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                        viewer && badge.unlocked
+                          ? "bg-amber-400/20 text-amber-300"
+                          : "bg-[var(--surface-card)] text-[var(--text-muted)]"
+                      }`}
+                    >
+                      {viewer && badge.unlocked ? "Desbloqueada" : "Bloqueada"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* ABA 3: TOP DA COMUNIDADE */}
+      {activeTab === "top" ? (
+        <section className="space-y-4">
+          {data.topMedia.length === 0 ? (
+            <div className="media-card rounded-3xl p-8 text-center">
+              <p className="font-display text-base font-bold text-[var(--text-primary)]">
+                Nenhuma obra avaliada pela comunidade ainda
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Dê notas de 0.5 a 5.0 estrelas para inaugurar o ranking da comunidade!
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {data.topMedia.map((item, idx) => (
+                <Link
+                  key={`${item.mediaType}:${item.externalId}`}
+                  href={getMediaHref(item.mediaType, item.externalId)}
+                  className="media-card media-card-interactive shimmer-top shimmer-emerald flex gap-3.5 rounded-3xl p-4"
+                >
+                  <div className="relative h-28 w-20 shrink-0 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+                    {item.posterUrl ? (
+                      <img
+                        src={item.posterUrl}
+                        alt={item.title}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
+                        <MediaIcon type={item.mediaType} className="h-6 w-6" />
+                      </div>
+                    )}
+                    <span className="absolute top-1.5 left-1.5 rounded-full bg-black/85 px-2 py-0.5 font-mono text-[10px] font-extrabold text-white">
+                      #{idx + 1}
+                    </span>
+                  </div>
+
+                  <div className="flex min-w-0 flex-1 flex-col justify-between">
+                    <div>
+                      <p className="text-[11px] font-bold text-[var(--text-muted)]">
+                        {getMediaTypeLabel(item.mediaType)}
+                      </p>
+                      <h3 className="font-display line-clamp-2 text-base font-extrabold leading-snug text-[var(--text-primary)]">
+                        {item.title}
+                      </h3>
+                    </div>
+
+                    <div className="space-y-1.5 pt-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 font-mono text-xs font-extrabold tabular-nums text-amber-300">
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                          {item.communityRating10.toFixed(1)} / 10
+                        </span>
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                          ({item.communityVotes}{" "}
+                          {item.communityVotes === 1 ? "voto" : "votos"})
+                        </span>
+                      </div>
+
+                      {item.consensus ? (
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${getConsensusBadgeClass(
+                            item.consensus
+                          )}`}
+                        >
+                          {item.consensus.label} · {item.consensus.positivePct}%
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {/* ABA 4: LISTAS PÚBLICAS (Letterboxd) */}
+      {activeTab === "lists" ? (
+        <section className="space-y-4">
+          {data.publicLists.length === 0 ? (
+            <div className="media-card rounded-3xl p-8 text-center">
+              <p className="font-display text-base font-bold text-[var(--text-primary)]">
+                Nenhuma lista pública com itens ainda
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Crie uma lista no seu Diário e adicione filmes, séries, jogos ou livros para compartilhar aqui.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {data.publicLists.map((list) => (
+                <div
+                  key={list.id}
+                  className="media-card shimmer-top shimmer-purple flex flex-col justify-between gap-4 rounded-3xl p-4"
+                >
+                  <div className="space-y-3">
+                    {/* Faixa de posters estilo Letterboxd */}
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {list.previewItems.map((it) => (
+                        <Link
+                          key={`${it.mediaType}:${it.externalId}`}
+                          href={getMediaHref(it.mediaType, it.externalId)}
+                          title={it.titleSnapshot}
+                          className="aspect-[2/3] overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]"
+                        >
+                          {it.posterSnapshot ? (
+                            <img
+                              src={it.posterSnapshot}
+                              alt={it.titleSnapshot}
+                              className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center p-1 text-center text-[10px] font-bold text-[var(--text-muted)]">
+                              {it.titleSnapshot}
+                            </div>
+                          )}
+                        </Link>
+                      ))}
+                    </div>
+
+                    <div>
+                      <h3 className="font-display text-base font-extrabold text-[var(--text-primary)]">
+                        {list.title}
+                      </h3>
+                      {list.description ? (
+                        <p className="mt-0.5 line-clamp-2 text-xs text-[var(--text-muted)]">
+                          {list.description}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-extrabold text-white"
+                        style={{ backgroundColor: list.author.avatarColor }}
+                      >
+                        {list.author.name.charAt(0).toUpperCase()}
+                      </span>
+                      <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                        {list.author.name}
+                      </span>
+                    </div>
+                    <span className="font-mono text-[11px] font-bold tabular-nums text-[var(--text-muted)]">
+                      {list.itemsCount} {list.itemsCount === 1 ? "item" : "itens"}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
+    </main>
+  );
+}

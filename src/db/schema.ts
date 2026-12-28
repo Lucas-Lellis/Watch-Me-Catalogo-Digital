@@ -49,6 +49,30 @@ export const mediaLogs = pgTable(
     ),
     index("media_logs_user_status_idx").on(table.userId, table.status),
     index("media_logs_user_logged_idx").on(table.userId, table.loggedAt),
+    index("media_logs_media_idx").on(table.mediaType, table.externalId),
+  ]
+);
+
+export const reviewReactions = pgTable(
+  "review_reactions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    logId: uuid("log_id")
+      .notNull()
+      .references(() => mediaLogs.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reaction: text("reaction").notNull(), // "helpful" | "funny" | "insightful"
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("review_reactions_log_user_kind_uidx").on(
+      table.logId,
+      table.userId,
+      table.reaction
+    ),
+    index("review_reactions_log_idx").on(table.logId),
   ]
 );
 
@@ -93,5 +117,6 @@ export const listItems = pgTable(
 
 export type UserRow = typeof users.$inferSelect;
 export type MediaLogRow = typeof mediaLogs.$inferSelect;
+export type ReviewReactionRow = typeof reviewReactions.$inferSelect;
 export type ListRow = typeof lists.$inferSelect;
 export type ListItemRow = typeof listItems.$inferSelect;

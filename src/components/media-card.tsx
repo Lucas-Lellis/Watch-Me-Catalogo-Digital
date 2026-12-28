@@ -340,8 +340,28 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/92 via-black/45 to-transparent" />
 
         {item.rating !== null ? (
-          <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-black/85 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-emerald-300">
-            <Star className="h-3 w-3 fill-emerald-400 text-emerald-400" aria-hidden="true" />
+          <span
+            title={
+              item.communityVotes && item.communityVotes > 0
+                ? `Nota ponderada (${item.communityVotes} ${
+                    item.communityVotes === 1 ? "voto" : "votos"
+                  } da comunidade + API)`
+                : "Nota da API"
+            }
+            className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border bg-black/85 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+              item.communityVotes && item.communityVotes > 0
+                ? "border-sky-400/55 text-sky-200"
+                : "border-emerald-400/45 text-emerald-300"
+            }`}
+          >
+            <Star
+              className={`h-3 w-3 ${
+                item.communityVotes && item.communityVotes > 0
+                  ? "fill-sky-400 text-sky-400"
+                  : "fill-emerald-400 text-emerald-400"
+              }`}
+              aria-hidden="true"
+            />
             {item.rating.toFixed(1)}
           </span>
         ) : null}

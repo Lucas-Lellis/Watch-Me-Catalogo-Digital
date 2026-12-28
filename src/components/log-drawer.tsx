@@ -147,6 +147,7 @@ export function LogDrawer({
         isFavorite,
       });
       toast("Salvo no seu diário!", "success");
+      window.dispatchEvent(new CustomEvent("watchme:log-updated"));
     } finally {
       setSaving(false);
     }

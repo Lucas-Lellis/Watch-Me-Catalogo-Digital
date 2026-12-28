@@ -1,6 +1,7 @@
 import type { CatalogCategory, RankingKind, UnifiedMediaItem } from "@/lib/types";
 import { getOpenLibraryBooks, searchOpenLibraryBooks } from "@/lib/books";
 import { getRawgGames, hasRawgKey, searchRawgGames } from "@/lib/rawg";
+import { enrichMediaItemsWithCommunity } from "@/lib/server/community";
 import {
   getTmdbMovies,
   getTmdbPeople,
@@ -26,19 +27,35 @@ export async function getCatalogByCategory(
 
   if (category === "movie") {
     const res = await getTmdbMovies(ranking, safePage, cleanGenre, cleanYear);
-    return { ...res, liveSource: hasTmdbKey() };
+    return {
+      ...res,
+      items: await enrichMediaItemsWithCommunity(res.items),
+      liveSource: hasTmdbKey(),
+    };
   }
   if (category === "tv") {
     const res = await getTmdbTv(ranking, safePage, cleanGenre, cleanYear);
-    return { ...res, liveSource: hasTmdbKey() };
+    return {
+      ...res,
+      items: await enrichMediaItemsWithCommunity(res.items),
+      liveSource: hasTmdbKey(),
+    };
   }
   if (category === "game") {
     const res = await getRawgGames(ranking, safePage, cleanGenre, cleanYear);
-    return { ...res, liveSource: hasRawgKey() };
+    return {
+      ...res,
+      items: await enrichMediaItemsWithCommunity(res.items),
+      liveSource: hasRawgKey(),
+    };
   }
   if (category === "book") {
     const res = await getOpenLibraryBooks(ranking, safePage, cleanGenre, cleanYear);
-    return { ...res, liveSource: true };
+    return {
+      ...res,
+      items: await enrichMediaItemsWithCommunity(res.items),
+      liveSource: true,
+    };
   }
   const res = await getTmdbPeople(category, ranking, safePage);
   return { ...res, liveSource: hasTmdbKey() };
