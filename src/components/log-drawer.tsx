@@ -173,7 +173,7 @@ export function LogDrawer({
 
   if (!user) {
     return (
-      <section className="media-card shimmer-top shimmer-purple rounded-2xl p-5">
+      <section className="media-card shimmer-top shimmer-purple rounded-3xl p-5">
         <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
           Seu Diário &amp; Avaliação
         </h2>
@@ -182,7 +182,7 @@ export function LogDrawer({
         </p>
         <Link
           href="/login"
-          className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-b from-[#3B82F6] to-[#2563EB] px-4 text-xs font-bold text-white shadow-[0_6px_16px_-4px_rgba(37,99,235,0.5)] transition hover:brightness-110"
+          className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-[#0066FF] px-5 text-xs font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.6)] transition hover:bg-[#1a75ff]"
         >
           <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
           Entrar para registrar
@@ -367,28 +367,37 @@ export function LogDrawer({
         </button>
       </form>
 
-      {/* Adicionar a lista */}
+      {/* Adicionar a lista (pílulas Impact — zero <select> nativo) */}
       {lists.length > 0 ? (
-        <div className="mt-4 flex items-center gap-2 border-t border-[var(--border-subtle)] pt-4">
-          <select
-            value={selectedListId}
-            onChange={(e) => setSelectedListId(e.target.value)}
-            aria-label="Selecionar lista"
-            className="h-10 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 text-xs font-semibold text-[var(--text-primary)]"
-          >
-            {lists.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.title}
-              </option>
-            ))}
-          </select>
+        <div className="mt-4 space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+          <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Selecionar lista">
+            {lists.map((l) => {
+              const active = selectedListId === l.id;
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setSelectedListId(l.id)}
+                  className={`h-8 rounded-full border px-3 text-xs font-bold transition cursor-pointer ${
+                    active
+                      ? "border-transparent bg-[#0066FF] text-white shadow-[0_4px_12px_-3px_rgba(0,102,255,0.55)]"
+                      : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {l.title}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
             onClick={() => void handleAddToList()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] px-3.5 text-xs font-bold text-[var(--accent-primary-text)] transition hover:brightness-110 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] px-4 text-xs font-bold text-[var(--accent-primary-text)] transition hover:brightness-110 cursor-pointer"
           >
             <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />
-            Na lista
+            Adicionar à lista selecionada
           </button>
         </div>
       ) : null}

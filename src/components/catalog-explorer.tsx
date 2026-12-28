@@ -555,7 +555,7 @@ export function CatalogExplorer({
                 }}
                 placeholder="Buscar filmes, livros, jogos ou pessoas..."
                 aria-label="Buscar filmes, livros, jogos ou pessoas"
-                className="h-12 w-full rounded-2xl border border-white/15 bg-white/10 pr-28 pl-10 text-sm text-white placeholder:text-slate-300/80 backdrop-blur-md transition focus:border-sky-400 focus:bg-white/15 focus:outline-none"
+                className="h-12 w-full rounded-full border border-white/15 bg-white/10 pr-28 pl-10 text-sm text-white placeholder:text-slate-300/80 transition focus:border-[#4d94ff] focus:bg-white/15 focus:outline-none"
               />
               {quickQuery ? (
                 <button
@@ -569,7 +569,7 @@ export function CatalogExplorer({
               ) : null}
               <button
                 type="submit"
-                className="absolute top-1.5 right-1.5 h-9 rounded-xl bg-gradient-to-b from-[#3B82F6] to-[#2563EB] px-4 text-xs font-bold text-white shadow-[0_4px_14px_rgba(37,99,235,0.45)] transition hover:brightness-110 cursor-pointer"
+                className="absolute top-1.5 right-1.5 h-9 rounded-full bg-[#0066FF] px-4 text-xs font-extrabold text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.6)] transition hover:bg-[#1a75ff] cursor-pointer"
               >
                 Buscar
               </button>
@@ -665,7 +665,7 @@ export function CatalogExplorer({
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleCategoryChange(id)}
-                className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition-all cursor-pointer ${
+                className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? "border-transparent bg-[#0066FF] text-white shadow-[0_8px_22px_-6px_rgba(0,102,255,0.6)]"
                     : "border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--accent-primary-border)] hover:text-[var(--text-primary)]"
@@ -678,14 +678,14 @@ export function CatalogExplorer({
           })}
         </div>
 
-        <div className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-1">
+        <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-1">
           <button
             type="button"
             onClick={() => setRanking("top_rated")}
             aria-pressed={ranking === "top_rated"}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition cursor-pointer ${
               ranking === "top_rated"
-                ? "bg-[var(--surface-card)] text-[var(--status-success-text)] shadow-xs"
+                ? "bg-[#0066FF] text-white shadow-[0_6px_14px_-4px_rgba(0,102,255,0.55)]"
                 : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             }`}
           >
@@ -696,9 +696,9 @@ export function CatalogExplorer({
             type="button"
             onClick={() => setRanking("popular")}
             aria-pressed={ranking === "popular"}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition cursor-pointer ${
               ranking === "popular"
-                ? "bg-[var(--surface-card)] text-[var(--accent-purple-text)] shadow-xs"
+                ? "bg-[#0066FF] text-white shadow-[0_6px_14px_-4px_rgba(0,102,255,0.55)]"
                 : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             }`}
           >
@@ -713,7 +713,7 @@ export function CatalogExplorer({
         <section
           ref={filterBarRef}
           aria-label="Filtros de ano e gênero"
-          className="media-card relative z-20 flex flex-col gap-3 rounded-2xl p-3.5 sm:p-4"
+          className="media-card relative z-20 flex flex-col gap-3 rounded-3xl p-4 sm:p-5"
         >
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
             {/* Custom Dropdown: Ano */}

@@ -168,9 +168,11 @@ h3 {
   background:
     radial-gradient(
       340px circle at var(--mx, 82%) var(--my, 16%),
-      rgba(0, 102, 255, 0.18),
+      rgba(0, 102, 255, 0.22),
       transparent 70%
-    );
+    ),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 20px 20px;
   transition: opacity 300ms ease;
 }
 

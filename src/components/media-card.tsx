@@ -340,14 +340,14 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/92 via-black/45 to-transparent" />
 
         {item.rating !== null ? (
-          <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-black/75 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.35)] backdrop-blur-md">
+          <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-black/85 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-emerald-300">
             <Star className="h-3 w-3 fill-emerald-400 text-emerald-400" aria-hidden="true" />
             {item.rating.toFixed(1)}
           </span>
         ) : null}
 
         <span
-          className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border bg-black/75 px-2 py-0.5 text-[10px] font-bold backdrop-blur-md ${badgeToneClass}`}
+          className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border bg-black/85 px-2 py-0.5 text-[10px] font-bold ${badgeToneClass}`}
         >
           <TypeIcon className="h-3 w-3" aria-hidden="true" />
           {item.subtitle || getMediaTypeLabel(item.mediaType)}
@@ -364,10 +364,10 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
                   onClick={(e) => openQuickModal(e, "seen")}
                   aria-label={getStatusLabel(item.mediaType, "completed")}
                   title={`Marcar como ${getStatusLabel(item.mediaType, "completed")} e avaliar`}
-                  className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition cursor-pointer ${
+                  className={`flex h-7 w-7 items-center justify-center rounded-full border transition cursor-pointer ${
                     userLog?.status === "completed"
-                      ? "border-emerald-400/75 bg-emerald-500/90 text-white shadow-md"
-                      : "border-white/20 bg-black/70 text-white/85 hover:border-emerald-400/60 hover:bg-emerald-500/30 hover:text-emerald-200"
+                      ? "border-emerald-400/75 bg-emerald-500 text-white shadow-md"
+                      : "border-white/20 bg-black/80 text-white/90 hover:border-emerald-400/60 hover:bg-emerald-500/40 hover:text-emerald-200"
                   }`}
                 >
                   <Eye className="h-3.5 w-3.5" />
@@ -378,10 +378,10 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
                   onClick={handleQuickBacklog}
                   aria-label={getStatusLabel(item.mediaType, "backlog")}
                   title={getStatusLabel(item.mediaType, "backlog")}
-                  className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition cursor-pointer ${
+                  className={`flex h-7 w-7 items-center justify-center rounded-full border transition cursor-pointer ${
                     userLog?.status === "backlog"
-                      ? "border-amber-400/70 bg-amber-500/85 text-white shadow-md"
-                      : "border-white/20 bg-black/70 text-white/85 hover:border-amber-400/60 hover:bg-amber-500/30 hover:text-amber-200"
+                      ? "border-amber-400/70 bg-amber-500 text-white shadow-md"
+                      : "border-white/20 bg-black/80 text-white/90 hover:border-amber-400/60 hover:bg-amber-500/40 hover:text-amber-200"
                   }`}
                 >
                   <Bookmark
@@ -396,10 +396,10 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
               onClick={handleQuickFavorite}
               aria-label={userLog?.isFavorite ? "Remover dos favoritos" : "Favoritar"}
               title={userLog?.isFavorite ? "Remover dos favoritos" : "Favoritar e avaliar"}
-              className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition cursor-pointer ${
+              className={`flex h-7 w-7 items-center justify-center rounded-full border transition cursor-pointer ${
                 userLog?.isFavorite
-                  ? "border-rose-400/75 bg-rose-500/90 text-white shadow-md"
-                  : "border-white/20 bg-black/70 text-white/85 hover:border-rose-400/60 hover:bg-rose-500/30 hover:text-rose-200"
+                  ? "border-rose-400/75 bg-rose-500 text-white shadow-md"
+                  : "border-white/20 bg-black/80 text-white/90 hover:border-rose-400/60 hover:bg-rose-500/40 hover:text-rose-200"
               }`}
             >
               <Heart className={`h-3.5 w-3.5 ${userLog?.isFavorite ? "fill-current" : ""}`} />
@@ -411,7 +411,7 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
         {userLog && statusMeta && StatusIcon ? (
           <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-1">
             <span
-              className={`inline-flex min-w-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold shadow-md backdrop-blur-md ${statusMeta.pillClass}`}
+              className={`inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-md ${statusMeta.pillClass}`}
             >
               <StatusIcon
                 className={`h-3 w-3 shrink-0 ${
@@ -423,7 +423,7 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
             </span>
 
             {(userLog.rating !== null || (userLog.isFavorite && item.mediaType !== "person")) ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-black/80 px-1.5 py-1 font-mono text-[10px] font-bold tabular-nums text-white shadow-md backdrop-blur-md">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-black/85 px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-white shadow-md">
                 {userLog.rating !== null ? (
                   <span className="inline-flex items-center gap-0.5 text-amber-300">
                     <Star className="h-2.5 w-2.5 fill-amber-300 text-amber-300" aria-hidden="true" />

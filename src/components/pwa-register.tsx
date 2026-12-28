@@ -69,10 +69,10 @@ export function PwaRegister() {
 
   return (
     <div className="fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-40 mx-auto max-w-md px-4">
-      <div className="media-card shimmer-top shimmer-blue flex items-center justify-between gap-3 rounded-2xl border border-[var(--accent-primary-border)] px-4 py-3 shadow-2xl">
+      <div className="media-card shimmer-top shimmer-blue flex items-center justify-between gap-3 rounded-3xl border border-[var(--accent-primary-border)] px-4 py-3 shadow-2xl">
         <div className="min-w-0">
           <p className="text-sm font-bold text-[var(--text-primary)]">
-            Instalar Watch Me
+            Instalar WatchMe
           </p>
           <p className="text-xs text-[var(--text-secondary)]">
             Use em tela cheia como app nativo no celular.
@@ -82,7 +82,7 @@ export function PwaRegister() {
           <button
             type="button"
             onClick={() => void handleInstall()}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#3B82F6] to-[#2563EB] px-3.5 text-sm font-bold text-white shadow-[0_6px_18px_-4px_rgba(37,99,235,0.5)] transition hover:brightness-110 active:scale-95 cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066FF] px-4 text-sm font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.6)] transition hover:bg-[#1a75ff] active:scale-95 cursor-pointer"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Instalar
@@ -91,7 +91,7 @@ export function PwaRegister() {
             type="button"
             onClick={handleDismiss}
             aria-label="Dispensar instalação"
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-muted)] transition hover:text-[var(--text-primary)] cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:text-[var(--text-primary)] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
