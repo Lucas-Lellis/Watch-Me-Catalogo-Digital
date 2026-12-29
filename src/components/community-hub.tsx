@@ -38,15 +38,14 @@ import {
 type CommunityTab = "feed" | "league" | "top" | "lists";
 type FeedMediaFilter = "all" | "movie" | "tv" | "game" | "book";
 
-function formatRelativeTime(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const minutes = Math.max(1, Math.floor(diffMs / 60000));
-  if (minutes < 60) return `há ${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `há ${hours}h`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `há ${days}d`;
-  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+function formatPublishedDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function getMediaHref(mediaType: MediaType, externalId: string): string {
@@ -400,107 +399,136 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
               </p>
             </div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="mx-auto flex max-w-2xl flex-col gap-5">
               {filteredFeed.map((item) => {
                 const href = getMediaHref(item.mediaType, item.externalId);
                 const recommended = item.rating !== null && item.rating >= 3.5;
                 const notRecommended = item.rating !== null && item.rating < 2.5;
+                const filledStars =
+                  item.rating !== null ? Math.round(item.rating) : 0;
 
                 return (
                   <article
                     key={item.id}
-                    className="media-card flex flex-col justify-between gap-3 rounded-3xl p-4"
+                    className="media-card flex flex-col gap-4 rounded-3xl p-5 sm:p-6"
                   >
-                    <div className="space-y-3">
-                      {/* Cabeçalho: Autor + Tempo */}
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-display text-sm font-extrabold text-white shadow-sm"
-                            style={{ backgroundColor: item.author.avatarColor }}
-                          >
-                            {item.author.name.charAt(0).toUpperCase()}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate font-display text-sm font-bold text-[var(--text-primary)]">
-                              {item.author.name}
-                            </p>
-                            <p className="truncate text-[11px] text-[var(--text-muted)]">
-                              {getStatusLabel(item.mediaType, item.status)} ·{" "}
-                              {formatRelativeTime(item.updatedAt)}
-                            </p>
-                          </div>
+                    {/* Cabeçalho: Nome da pessoa + Dia publicado */}
+                    <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl font-display text-sm font-extrabold text-white shadow-sm"
+                          style={{ backgroundColor: item.author.avatarColor }}
+                        >
+                          {item.author.name.charAt(0).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-display text-sm font-extrabold text-[var(--text-primary)] sm:text-base">
+                            {item.author.name}
+                          </p>
+                          <p className="font-mono text-[11px] font-medium text-[var(--text-muted)]">
+                            Publicado em {formatPublishedDate(item.updatedAt)}
+                          </p>
                         </div>
-
-                        {recommended ? (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400">
-                            <ThumbsUp className="h-3 w-3" aria-hidden="true" />
-                            Recomenda
-                          </span>
-                        ) : notRecommended ? (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-300">
-                            Não recomenda
-                          </span>
-                        ) : null}
                       </div>
 
-                      {/* Obra (Poster + Título + Nota) */}
-                      <div className="flex gap-3">
-                        <Link
-                          href={href}
-                          className="h-24 w-16 shrink-0 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]"
-                        >
-                          {item.posterSnapshot ? (
-                            <img
-                              src={item.posterSnapshot}
-                              alt={item.titleSnapshot}
-                              className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
-                              <MediaIcon type={item.mediaType} className="h-5 w-5" />
-                            </div>
-                          )}
-                        </Link>
+                      {recommended ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-400">
+                          <ThumbsUp className="h-3 w-3" aria-hidden="true" />
+                          Recomenda
+                        </span>
+                      ) : notRecommended ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-3 py-1 text-[11px] font-bold text-rose-300">
+                          Não recomenda
+                        </span>
+                      ) : null}
+                    </div>
 
-                        <div className="min-w-0 flex-1 space-y-1.5">
+                    {/* Corpo: Capa destacada à esquerda + Nome, Status, Nota e Avaliação na lateral */}
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
+                      <Link
+                        href={href}
+                        className="group relative aspect-[2/3] w-32 shrink-0 self-center overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] shadow-lg sm:w-36 sm:self-start"
+                      >
+                        {item.posterSnapshot ? (
+                          <img
+                            src={item.posterSnapshot}
+                            alt={item.titleSnapshot}
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
+                            <MediaIcon type={item.mediaType} className="h-8 w-8" />
+                          </div>
+                        )}
+                      </Link>
+
+                      <div className="flex min-w-0 flex-1 flex-col gap-3">
+                        {/* Nome da obra + Tipo */}
+                        <div className="space-y-1">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--text-secondary)]">
+                            <MediaIcon type={item.mediaType} className="h-3 w-3" />
+                            {getMediaTypeLabel(item.mediaType)}
+                          </span>
                           <Link
                             href={href}
-                            className="font-display line-clamp-2 text-base font-extrabold leading-snug text-[var(--text-primary)] hover:text-[var(--accent-primary-text)]"
+                            className="block font-display text-lg font-extrabold leading-tight text-[var(--text-primary)] transition hover:text-[var(--accent-primary-text)] sm:text-xl"
                           >
                             {item.titleSnapshot}
                           </Link>
+                        </div>
 
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-                              <MediaIcon type={item.mediaType} className="h-3 w-3" />
-                              {getMediaTypeLabel(item.mediaType)}
-                            </span>
-                            {item.rating !== null ? (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-extrabold tabular-nums text-amber-300">
-                                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                                {item.rating.toFixed(1)}
+                        {/* Status + Nota + Favorito */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center rounded-full border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--accent-primary-text)]">
+                            {getStatusLabel(item.mediaType, item.status)}
+                          </span>
+
+                          {item.rating !== null ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1 font-mono text-xs font-extrabold tabular-nums text-amber-300">
+                              <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                                {[1, 2, 3, 4, 5].map((s) => (
+                                  <Star
+                                    key={s}
+                                    className={`h-3 w-3 ${
+                                      s <= filledStars
+                                        ? "fill-amber-400 text-amber-400"
+                                        : "text-amber-400/30"
+                                    }`}
+                                  />
+                                ))}
                               </span>
-                            ) : null}
-                            {item.isFavorite ? (
-                              <Heart
-                                className="h-3.5 w-3.5 fill-rose-400 text-rose-400"
-                                aria-label="Favorito"
-                              />
-                            ) : null}
-                          </div>
+                              <span>{item.rating.toFixed(1)} / 5</span>
+                            </span>
+                          ) : null}
 
-                          {item.review ? (
-                            <p className="line-clamp-4 text-xs leading-relaxed text-[var(--text-secondary)]">
-                              &ldquo;{item.review}&rdquo;
-                            </p>
+                          {item.isFavorite ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-2.5 py-1 text-[11px] font-bold text-rose-300">
+                              <Heart
+                                className="h-3 w-3 fill-rose-400 text-rose-400"
+                                aria-hidden="true"
+                              />
+                              Favorito
+                            </span>
                           ) : null}
                         </div>
+
+                        {/* Avaliação / Review da pessoa */}
+                        {item.review ? (
+                          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3.5">
+                            <p className="text-sm leading-relaxed text-[var(--text-primary)] whitespace-pre-line">
+                              &ldquo;{item.review}&rdquo;
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-xs italic text-[var(--text-muted)]">
+                            Sem comentário escrito — apenas registro e avaliação.
+                          </p>
+                        )}
                       </div>
                     </div>
 
-                    {/* Reações Steam */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+                    {/* Rodapé: Reações */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {(
                           [
@@ -537,7 +565,7 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
 
                       <Link
                         href={href}
-                        className="text-[11px] font-bold text-[var(--accent-primary-text)] hover:underline"
+                        className="text-xs font-bold text-[var(--accent-primary-text)] hover:underline"
                       >
                         Ver obra →
                       </Link>
