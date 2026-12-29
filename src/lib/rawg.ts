@@ -36,15 +36,39 @@ async function rawgFetch<T>(path: string, params: Record<string, string> = {}): 
 
 const RAWG_GENRE_MAP: Record<string, string> = {
   Ação: "action",
-  RPG: "role-playing-games-rpg",
+  Arcade: "arcade",
   Aventura: "adventure",
-  Tiro: "shooter",
-  Estratégia: "strategy",
-  Indie: "indie",
+  Cartas: "card",
+  Casual: "casual",
   Corrida: "racing",
   Esportes: "sports",
+  Estratégia: "strategy",
+  Família: "family",
+  Indie: "indie",
   Luta: "fighting",
+  "MMO / Multiplayer": "massively-multiplayer",
+  Plataforma: "platformer",
   Puzzle: "puzzle",
+  RPG: "role-playing-games-rpg",
+  Simulação: "simulation",
+  Tabuleiro: "board-games",
+  "Tiro (FPS/TPS)": "shooter",
+  Tiro: "shooter",
+};
+
+const RAWG_TAG_MAP: Record<string, string> = {
+  "Co-op": "co-op",
+  Cyberpunk: "cyberpunk",
+  "Furtividade (Stealth)": "stealth",
+  "Hack and Slash": "hack-and-slash",
+  "Mafia & Gangster": "crime",
+  Metroidvania: "metroidvania",
+  "Mundo Aberto": "open-world",
+  Roguelike: "roguelike",
+  Sobrevivência: "survival",
+  Soulslike: "souls-like",
+  "Terror / Horror": "horror",
+  Zumbis: "zombies",
 };
 
 function buildRawgDates(year?: string): string | undefined {
@@ -68,8 +92,8 @@ export async function getRawgGames(
     page: String(page),
     page_size: "20",
   };
-  if (genreName === "Mafia & Gangster") {
-    params.tags = "crime";
+  if (genreName && RAWG_TAG_MAP[genreName]) {
+    params.tags = RAWG_TAG_MAP[genreName];
   } else if (genreName && RAWG_GENRE_MAP[genreName]) {
     params.genres = RAWG_GENRE_MAP[genreName];
   }
