@@ -1,70 +1,99 @@
-import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import { attachSessionCookie, verifyPassword } from "@/lib/server/auth";
-import { checkRateLimit, problemResponse, safeDbErrorResponse } from "@/lib/server/http";
+import {
+  attachSessionCookie,
+  normalizeEmail,
+  verifyPassword,
+} from "@/lib/server/auth";
 
-const LoginSchema = z.object({
-  username: z.string().trim().toLowerCase().min(1, "Informe seu usuário."),
-  pin: z.string().nullable().optional(),
-  password: z.string().nullable().optional(),
-});
+export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const rl = checkRateLimit(`login:${ip}`, 15, 60_000);
-  if (!rl.allowed) {
-    return problemResponse(429, "Muitas tentativas", "Aguarde um instante antes de tentar novamente.");
-  }
-
-  let body: unknown;
   try {
-    body = await req.json();
-  } catch {
-    return problemResponse(400, "JSON inválido", "Envie os dados em formato JSON.");
-  }
+    const body = (await req.json()) as {
+      email?: string;
+      identifier?: string;
+      password?: string;
+    };
 
-  const parsed = LoginSchema.safeParse(body);
-  if (!parsed.success) {
-    return problemResponse(400, "Dados inválidos", parsed.error.issues[0]?.message || "Campos inválidos.");
-  }
+    const rawIdentifier = String(body.email ?? body.identifier ?? "").trim();
+    const password = String(body.password ?? "");
 
-  const secret = parsed.data.pin ?? parsed.data.password ?? "";
-
-  try {
-    const db = getDb();
-    const [row] = await db
-      .select()
-      .from(users)
-      .where(eq(users.username, parsed.data.username))
-      .limit(1);
-
-    if (!row) {
-      return problemResponse(401, "Credenciais inválidas", "Perfil não encontrado.");
+    if (!rawIdentifier || !password) {
+      return NextResponse.json(
+        { detail: "Informe seu e-mail e sua senha." },
+        { status: 400 }
+      );
     }
 
-    if (row.passwordHash) {
-      if (!secret || !verifyPassword(secret, row.passwordHash)) {
-        return problemResponse(401, "PIN incorreto", "PIN incorreto. Tente novamente.");
-      }
+    const db = getDb();
+    const isEmailLookup = rawIdentifier.includes("@");
+    const lookupValue = normalizeEmail(rawIdentifier);
+
+    const [user] = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        email: users.email,
+        name: users.name,
+        avatarColor: users.avatarColor,
+        passwordHash: users.passwordHash,
+      })
+      .from(users)
+      .where(
+        isEmailLookup
+          ? eq(users.email, lookupValue)
+          : eq(users.username, lookupValue)
+      )
+      .limit(1);
+
+    if (!user) {
+      return NextResponse.json(
+        { detail: "E-mail ou senha inválidos." },
+        { status: 401 }
+      );
+    }
+
+    if (!user.passwordHash) {
+      return NextResponse.json(
+        {
+          code: "LEGACY_ACCOUNT_NEEDS_SETUP",
+          detail:
+            "Esta conta antiga ainda não possui e-mail e senha definidos. Acesse Diário & Listas no dispositivo já conectado para finalizar o cadastro.",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!verifyPassword(password, user.passwordHash)) {
+      return NextResponse.json(
+        { detail: "E-mail ou senha inválidos." },
+        { status: 401 }
+      );
     }
 
     const res = NextResponse.json(
       {
         user: {
-          id: row.id,
-          username: row.username,
-          name: row.name,
-          avatarColor: row.avatarColor,
+          id: user.id,
+          username: user.username,
+          email: user.email ?? null,
+          name: user.name,
+          avatarColor: user.avatarColor,
+          hasPassword: true,
         },
       },
       { status: 200 }
     );
-    attachSessionCookie(res, row.id, req);
+    attachSessionCookie(res, user.id, req);
     return res;
-  } catch (err) {
-    return safeDbErrorResponse("POST /api/auth/login", err);
+  } catch (error) {
+    console.error("POST /api/auth/login error:", error);
+    return NextResponse.json(
+      { detail: "Não foi possível entrar agora. Tente novamente." },
+      { status: 500 }
+    );
   }
 }

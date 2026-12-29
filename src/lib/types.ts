@@ -109,8 +109,10 @@ export interface ListDto {
 export interface SessionUser {
   id: string;
   username: string;
+  email: string | null;
   name: string;
   avatarColor: string;
+  hasPassword?: boolean;
 }
 
 export interface CommunityAuthorDto {

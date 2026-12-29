@@ -5,23 +5,22 @@ import { usePathname } from "next/navigation";
 import {
   Bookmark,
   Compass,
+  LogIn,
   Moon,
   Sun,
-  User,
   Users,
 } from "lucide-react";
 import { useApp } from "@/components/app-providers";
 
-const NAV_ITEMS = [
+const CORE_NAV_ITEMS = [
   { href: "/", label: "Explorar", shortLabel: "Explorar", icon: Compass },
   { href: "/comunidade", label: "Comunidade", shortLabel: "Social", icon: Users },
   { href: "/perfil", label: "Diário & Listas", shortLabel: "Diário", icon: Bookmark },
-  { href: "/login", label: "Perfil", shortLabel: "Perfil", icon: User },
 ];
 
 export function AppNav() {
   const pathname = usePathname() || "/";
-  const { theme, toggleTheme } = useApp();
+  const { theme, toggleTheme, user, loadingUser } = useApp();
   const isDark = theme === "dark";
 
   if (pathname === "/login") {
@@ -52,7 +51,7 @@ export function AppNav() {
             aria-label="Navegação principal"
             className="hidden items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-1 md:absolute md:left-1/2 md:flex md:-translate-x-1/2"
           >
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            {CORE_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
               const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
               return (
                 <Link
@@ -77,7 +76,33 @@ export function AppNav() {
             })}
           </nav>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
+            {!loadingUser ? (
+              user ? (
+                <Link
+                  href="/perfil"
+                  title={`Conta: ${user.name}`}
+                  className="hidden h-9 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] pr-3 pl-1.5 text-xs font-bold text-[var(--text-primary)] transition hover:border-[var(--border-strong)] sm:inline-flex"
+                >
+                  <span
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-white"
+                    style={{ backgroundColor: user.avatarColor }}
+                  >
+                    {user.name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="max-w-[100px] truncate">{user.name.split(" ")[0]}</span>
+                </Link>
+              ) : (
+                <Link
+                  href="/login"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0066FF] px-3.5 text-xs font-bold text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.55)] transition hover:bg-[#1a75ff]"
+                >
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Entrar</span>
+                </Link>
+              )
+            ) : null}
+
             <button
               type="button"
               onClick={toggleTheme}
@@ -106,8 +131,8 @@ export function AppNav() {
         className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-full border border-[var(--border-strong)] p-1.5 shadow-[0_18px_42px_-12px_rgba(0,0,0,0.55)] md:hidden"
         style={{ backgroundColor: "var(--surface-header)" }}
       >
-        <div className="grid grid-cols-4 gap-1">
-          {NAV_ITEMS.map(({ href, label, shortLabel, icon: Icon }) => {
+        <div className={`grid gap-1 ${user ? "grid-cols-3" : "grid-cols-4"}`}>
+          {CORE_NAV_ITEMS.map(({ href, label, shortLabel, icon: Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
               <Link
@@ -125,6 +150,15 @@ export function AppNav() {
               </Link>
             );
           })}
+          {!user ? (
+            <Link
+              href="/login"
+              className="relative flex min-h-[46px] items-center justify-center gap-1.5 rounded-full text-[11px] font-bold text-[var(--accent-primary-text)] transition-all duration-150 hover:bg-[var(--surface-subtle)] active:scale-95"
+            >
+              <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Entrar</span>
+            </Link>
+          ) : null}
         </div>
       </nav>
     </>

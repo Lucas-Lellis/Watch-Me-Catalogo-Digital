@@ -15,12 +15,16 @@ export const users = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     username: text("username").notNull(),
+    email: text("email"),
     name: text("name").notNull(),
     passwordHash: text("password_hash"),
-    avatarColor: text("avatar_color").notNull().default("#2563EB"),
+    avatarColor: text("avatar_color").notNull().default("#0066FF"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [uniqueIndex("users_username_uidx").on(table.username)]
+  (table) => [
+    uniqueIndex("users_username_uidx").on(table.username),
+    uniqueIndex("users_email_uidx").on(table.email),
+  ]
 );
 
 export const mediaLogs = pgTable(

@@ -1,90 +1,130 @@
-import { eq } from "drizzle-orm";
+import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import { attachSessionCookie, hashPassword } from "@/lib/server/auth";
-import { checkRateLimit, problemResponse, safeDbErrorResponse } from "@/lib/server/http";
+import {
+  attachSessionCookie,
+  hashPassword,
+  isValidEmail,
+  normalizeEmail,
+  slugifyUsernameBase,
+} from "@/lib/server/auth";
 
-const RegisterSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .min(2, "Usuário deve ter pelo menos 2 caracteres.")
-    .max(32, "Usuário deve ter no máximo 32 caracteres.")
-    .regex(/^[a-z0-9._-]+$/, "Use apenas letras, números, ponto, traço ou sublinhado."),
-  name: z.string().trim().min(1, "Informe seu nome.").max(60),
-  pin: z
-    .string()
-    .trim()
-    .regex(/^\d{4,6}$/, "A senha numérica precisa ter entre 4 e 6 dígitos.")
-    .nullable()
-    .optional(),
-  password: z.string().min(4).max(64).nullable().optional(),
-  avatarColor: z
-    .string()
-    .regex(/^#[0-9a-fA-F]{6}$/)
-    .optional(),
-});
+export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const rl = checkRateLimit(`register:${ip}`, 10, 60_000);
-  if (!rl.allowed) {
-    return problemResponse(429, "Muitas tentativas", "Aguarde alguns segundos e tente novamente.");
-  }
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return problemResponse(400, "JSON inválido", "Envie os dados em formato JSON.");
-  }
+async function pickUniqueUsername(db: ReturnType<typeof getDb>, seed: string): Promise<string> {
+  const base = slugifyUsernameBase(seed);
+  const [firstHit] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.username, base))
+    .limit(1);
 
-  const parsed = RegisterSchema.safeParse(body);
-  if (!parsed.success) {
-    return problemResponse(
-      400,
-      "Dados inválidos",
-      parsed.error.issues[0]?.message || "Verifique os campos informados."
-    );
-  }
+  if (!firstHit) return base;
 
-  const secret = parsed.data.pin ?? parsed.data.password ?? null;
-
-  try {
-    const db = getDb();
-    const existing = await db
+  for (let i = 0; i < 6; i++) {
+    const suffix = crypto.randomBytes(2).toString("hex");
+    const candidate = `${base.slice(0, 20)}.${suffix}`;
+    const [hit] = await db
       .select({ id: users.id })
       .from(users)
-      .where(eq(users.username, parsed.data.username))
+      .where(eq(users.username, candidate))
+      .limit(1);
+    if (!hit) return candidate;
+  }
+
+  return `${base.slice(0, 16)}.${Date.now().toString(36)}`;
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json()) as {
+      name?: string;
+      email?: string;
+      password?: string;
+      avatarColor?: string;
+    };
+
+    const name = String(body.name ?? "").trim();
+    const email = normalizeEmail(String(body.email ?? ""));
+    const password = String(body.password ?? "");
+    const rawColor = String(body.avatarColor ?? "").trim();
+    const avatarColor = HEX_COLOR.test(rawColor) ? rawColor : "#0066FF";
+
+    if (name.length < 2 || name.length > 50) {
+      return NextResponse.json(
+        { detail: "Informe seu nome (entre 2 e 50 caracteres)." },
+        { status: 400 }
+      );
+    }
+
+    if (!isValidEmail(email)) {
+      return NextResponse.json(
+        { detail: "Informe um endereço de e-mail válido." },
+        { status: 400 }
+      );
+    }
+
+    if (password.length < 8 || password.length > 128) {
+      return NextResponse.json(
+        { detail: "A senha precisa ter pelo menos 8 caracteres." },
+        { status: 400 }
+      );
+    }
+
+    const db = getDb();
+    const [existingEmail] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, email))
       .limit(1);
 
-    if (existing.length > 0) {
-      return problemResponse(409, "Usuário já existe", "Escolha outro nome de usuário.");
+    if (existingEmail) {
+      return NextResponse.json(
+        { detail: "Já existe uma conta cadastrada com este e-mail." },
+        { status: 409 }
+      );
     }
+
+    const username = await pickUniqueUsername(db, name || email.split("@")[0]);
 
     const [created] = await db
       .insert(users)
       .values({
-        username: parsed.data.username,
-        name: parsed.data.name,
-        passwordHash: secret ? hashPassword(secret) : null,
-        avatarColor: parsed.data.avatarColor || "#2563EB",
+        username,
+        email,
+        name,
+        passwordHash: hashPassword(password),
+        avatarColor,
       })
       .returning({
         id: users.id,
         username: users.username,
+        email: users.email,
         name: users.name,
         avatarColor: users.avatarColor,
       });
 
-    const res = NextResponse.json({ user: created }, { status: 201 });
-    res.headers.set("Location", `/api/auth/me`);
+    const res = NextResponse.json(
+      {
+        user: {
+          ...created,
+          email: created.email ?? email,
+          hasPassword: true,
+        },
+      },
+      { status: 201 }
+    );
     attachSessionCookie(res, created.id, req);
     return res;
-  } catch (err) {
-    return safeDbErrorResponse("POST /api/auth/register", err);
+  } catch (error) {
+    console.error("POST /api/auth/register error:", error);
+    return NextResponse.json(
+      { detail: "Não foi possível criar sua conta. Tente novamente." },
+      { status: 500 }
+    );
   }
 }

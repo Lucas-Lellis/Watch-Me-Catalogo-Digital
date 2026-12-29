@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Award,
   BookOpen,
-  Compass,
   Crown,
   Film,
   Flame,
@@ -16,12 +15,14 @@ import {
   ListChecks,
   LogIn,
   MessageSquare,
+  Search,
   Sparkles,
   Star,
   ThumbsUp,
   Trophy,
   Tv,
   Users,
+  X,
   Zap,
 } from "lucide-react";
 import { useApp } from "@/components/app-providers";
@@ -66,16 +67,25 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
   const [data, setData] = useState<CommunityHubDto>(initialData);
   const [activeTab, setActiveTab] = useState<CommunityTab>("feed");
   const [mediaFilter, setMediaFilter] = useState<FeedMediaFilter>("all");
+  const [feedQuery, setFeedQuery] = useState("");
   const [onlyWithReview, setOnlyWithReview] = useState(false);
   const [busyReactionKey, setBusyReactionKey] = useState<string | null>(null);
 
   const filteredFeed = useMemo(() => {
+    const q = feedQuery.trim().toLowerCase();
     return data.feed.filter((item) => {
       if (mediaFilter !== "all" && item.mediaType !== mediaFilter) return false;
       if (onlyWithReview && !item.review?.trim()) return false;
+      if (
+        q &&
+        !item.titleSnapshot.toLowerCase().includes(q) &&
+        !item.author.name.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [data.feed, mediaFilter, onlyWithReview]);
+  }, [data.feed, mediaFilter, onlyWithReview, feedQuery]);
 
   async function handleReaction(logId: string, reaction: ReviewReactionKind) {
     if (!user) {
@@ -134,49 +144,56 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
     : 0;
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 pt-5 pb-24 sm:px-6 md:pb-12">
-      {/* Hero estilo Duolingo + Watch Me */}
-      <section className="media-hero rounded-3xl p-5 text-white sm:p-7">
-        <div className="relative z-10 grid gap-6 lg:grid-cols-[1.25fr_0.75fr] lg:items-center">
+    <main className="mx-auto max-w-5xl space-y-5 px-4 pt-5 pb-24 sm:px-6 md:pb-12">
+      {/* Hero Impact Premium compacto */}
+      <section className="media-hero rounded-3xl p-5 text-white sm:p-6">
+        <div className="relative z-10 grid gap-5 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wider text-sky-200 uppercase">
-              <Users className="h-3.5 w-3.5" aria-hidden="true" />
-              Comunidade Watch Me
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-mono text-[10px] font-bold tracking-[0.18em] text-sky-300 uppercase">
+              <Users className="h-3 w-3" aria-hidden="true" />
+              Comunidade WatchMe
             </div>
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
-              Avalie, suba de liga e descubra o que a galera está curtindo.
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              Feed, Ligas e Notas da Galera
             </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-slate-300">
-              Suas notas entram na <strong className="text-white">média ponderada</strong> junto com
-              TMDB, RAWG e Open Library. Escreva reviews, ganhe reações úteis e mantenha sua ofensiva ativa.
+            <p className="max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+              Suas avaliações entram na média ponderada do catálogo, somam XP para subir de liga e rendem reações da comunidade.
             </p>
 
-            {/* KPIs globais da comunidade */}
-            <div className="flex flex-wrap gap-2 pt-1">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-1 font-mono text-xs font-bold tabular-nums text-slate-100">
-                <Users className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                {data.stats.membersCount} {data.stats.membersCount === 1 ? "membro" : "membros"}
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-1 font-mono text-xs font-bold tabular-nums text-slate-100">
-                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
-                {data.stats.totalLogs} registros
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-1 font-mono text-xs font-bold tabular-nums text-slate-100">
-                <MessageSquare className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                {data.stats.totalReviews} reviews
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-1 font-mono text-xs font-bold tabular-nums text-slate-100">
-                <ThumbsUp className="h-3.5 w-3.5 text-purple-400" aria-hidden="true" />
-                {data.stats.totalReactions} reações
-              </span>
+            {/* Mini Bento de métricas globais */}
+            <div className="grid grid-cols-4 gap-2 pt-1">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2">
+                <p className="font-mono text-base font-extrabold leading-none tabular-nums text-white">
+                  {data.stats.membersCount}
+                </p>
+                <p className="mt-1 text-[10px] font-semibold text-slate-300">Membros</p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2">
+                <p className="font-mono text-base font-extrabold leading-none tabular-nums text-amber-300">
+                  {data.stats.totalLogs}
+                </p>
+                <p className="mt-1 text-[10px] font-semibold text-slate-300">Registros</p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2">
+                <p className="font-mono text-base font-extrabold leading-none tabular-nums text-emerald-300">
+                  {data.stats.totalReviews}
+                </p>
+                <p className="mt-1 text-[10px] font-semibold text-slate-300">Reviews</p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2">
+                <p className="font-mono text-base font-extrabold leading-none tabular-nums text-sky-300">
+                  {data.stats.totalReactions}
+                </p>
+                <p className="mt-1 text-[10px] font-semibold text-slate-300">Reações</p>
+              </div>
             </div>
           </div>
 
-          {/* Cartão pessoal Duolingo (Liga + Ofensiva + XP) */}
+          {/* Cartão pessoal (Liga + Ofensiva + XP — sem backdrop-blur) */}
           {viewer ? (
-            <div className="rounded-2xl border border-white/15 bg-black/40 p-4 backdrop-blur-md">
+            <div className="rounded-3xl border border-white/12 bg-white/[0.05] p-4">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <span
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-extrabold text-white shadow-md ring-2 ring-white/20"
                     style={{ backgroundColor: viewer.avatarColor }}
@@ -197,14 +214,14 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1 font-mono text-xs font-extrabold tabular-nums text-amber-300">
-                  <Flame className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
+                <div className="flex shrink-0 items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1 font-mono text-xs font-extrabold tabular-nums text-amber-300">
+                  <Flame className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
                   {viewer.streakDays}d
                 </div>
               </div>
 
               {/* Barra de XP para próxima liga */}
-              <div className="mt-4 space-y-1.5">
+              <div className="mt-3.5 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1 font-mono font-bold tabular-nums text-sky-300">
                     <Zap className="h-3.5 w-3.5 fill-sky-400 text-sky-400" aria-hidden="true" />
@@ -216,15 +233,15 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
                       : "Liga Máxima"}
                   </span>
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#0066FF] via-sky-400 to-emerald-400 transition-all duration-500"
+                    className="h-full rounded-full bg-gradient-to-r from-[#0066FF] to-[#22C55E] transition-all duration-500"
                     style={{ width: `${leagueProgressPct}%` }}
                   />
                 </div>
               </div>
 
-              <div className="mt-3.5 flex items-center justify-between border-t border-white/10 pt-3 text-[11px] text-slate-300">
+              <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5 text-[11px] text-slate-300">
                 <span className="inline-flex items-center gap-1 font-semibold">
                   <Award className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
                   {unlockedBadgesCount}/{viewer.badges.length} conquistas
@@ -235,12 +252,12 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-white/15 bg-black/40 p-5 backdrop-blur-md">
+            <div className="rounded-3xl border border-white/12 bg-white/[0.05] p-5">
               <p className="font-display text-base font-extrabold text-white">
-                Entre na Liga Watch Me
+                Entre na Liga WatchMe
               </p>
               <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                Avalie obras, ganhe XP por cada review, desbloqueie conquistas e acompanhe sua ofensiva diária.
+                Avalie obras, ganhe XP por cada review, desbloqueie conquistas e acompanhe sua ofensiva.
               </p>
               <Link
                 href="/login"
@@ -254,8 +271,8 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
         </div>
       </section>
 
-      {/* Navegação por Abas */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Navegação por Abas com contadores */}
+      <div className="flex justify-center sm:justify-start">
         <div
           role="tablist"
           aria-label="Seções da comunidade"
@@ -263,10 +280,10 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
         >
           {(
             [
-              { id: "feed", label: "Feed & Reviews", icon: MessageSquare },
-              { id: "league", label: "Liga & Ranking", icon: Trophy },
-              { id: "top", label: "Top Comunidade", icon: Sparkles },
-              { id: "lists", label: "Listas Públicas", icon: ListChecks },
+              { id: "feed", label: "Feed", count: data.feed.length, icon: MessageSquare },
+              { id: "league", label: "Liga", count: data.leaderboard.length, icon: Trophy },
+              { id: "top", label: "Top Comunidade", count: data.topMedia.length, icon: Sparkles },
+              { id: "lists", label: "Listas", count: data.publicLists.length, icon: ListChecks },
             ] as const
           ).map((tab) => {
             const active = activeTab === tab.id;
@@ -278,33 +295,34 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition cursor-pointer ${
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition cursor-pointer ${
                   active
                     ? "bg-[#0066FF] text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.55)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                {tab.label}
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none tabular-nums ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-[var(--surface-card)] text-[var(--text-muted)]"
+                  }`}
+                >
+                  {tab.count}
+                </span>
               </button>
             );
           })}
         </div>
-
-        <Link
-          href="/"
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[var(--accent-primary-border)] hover:text-[var(--text-primary)]"
-        >
-          <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-          Explorar para avaliar
-        </Link>
       </div>
 
       {/* ABA 1: FEED (Letterboxd + Steam) */}
       {activeTab === "feed" ? (
         <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
                   { id: "all", label: "Todos" },
@@ -330,21 +348,46 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
                   </button>
                 );
               })}
+
+              <button
+                type="button"
+                onClick={() => setOnlyWithReview((v) => !v)}
+                aria-pressed={onlyWithReview}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition cursor-pointer ${
+                  onlyWithReview
+                    ? "border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)]"
+                    : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                Só reviews
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setOnlyWithReview((v) => !v)}
-              aria-pressed={onlyWithReview}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition cursor-pointer ${
-                onlyWithReview
-                  ? "border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)]"
-                  : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-              Só com review escrita
-            </button>
+            <div className="relative w-full sm:w-56">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={feedQuery}
+                onChange={(e) => setFeedQuery(e.target.value)}
+                placeholder="Filtrar obra ou membro..."
+                aria-label="Filtrar feed por obra ou membro"
+                className="h-9 w-full rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] pr-8 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              />
+              {feedQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setFeedQuery("")}
+                  aria-label="Limpar busca do feed"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
           </div>
 
           {filteredFeed.length === 0 ? (
@@ -366,7 +409,7 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
                 return (
                   <article
                     key={item.id}
-                    className="media-card shimmer-top shimmer-blue flex flex-col justify-between gap-3 rounded-3xl p-4"
+                    className="media-card flex flex-col justify-between gap-3 rounded-3xl p-4"
                   >
                     <div className="space-y-3">
                       {/* Cabeçalho: Autor + Tempo */}

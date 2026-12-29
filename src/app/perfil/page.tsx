@@ -13,9 +13,12 @@ import {
   ListPlus,
   LogIn,
   LogOut,
+  Mail,
   Play,
   Plus,
   Search,
+  Settings2,
+  ShieldAlert,
   Star,
   Trash2,
   Tv,
@@ -28,6 +31,7 @@ import {
   type ListDto,
   type MediaLogDto,
   type MediaType,
+  type SessionUser,
 } from "@/lib/types";
 
 type DiaryMediaFilter = "all" | "movie" | "tv" | "game" | "book";
@@ -43,6 +47,74 @@ export default function ProfilePage() {
   const [creatingList, setCreatingList] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  // Modal de Configurações da Conta (e-mail, senha, nome)
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [accName, setAccName] = useState("");
+  const [accEmail, setAccEmail] = useState("");
+  const [accCurrentPwd, setAccCurrentPwd] = useState("");
+  const [accNewPwd, setAccNewPwd] = useState("");
+  const [accError, setAccError] = useState("");
+  const [savingAccount, setSavingAccount] = useState(false);
+
+  function openAccountModal() {
+    if (!user) return;
+    setAccName(user.name);
+    setAccEmail(user.email ?? "");
+    setAccCurrentPwd("");
+    setAccNewPwd("");
+    setAccError("");
+    setAccountModalOpen(true);
+  }
+
+  async function handleSaveAccount(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    setAccError("");
+
+    const payload: Record<string, string> = {};
+    if (accName.trim() !== user.name) payload.name = accName.trim();
+    if (accEmail.trim().toLowerCase() !== (user.email ?? "")) {
+      payload.email = accEmail.trim().toLowerCase();
+    }
+    if (accNewPwd.length > 0) {
+      if (accNewPwd.length < 8) {
+        setAccError("A nova senha precisa ter pelo menos 8 caracteres.");
+        return;
+      }
+      payload.newPassword = accNewPwd;
+    }
+    if (accCurrentPwd.length > 0) {
+      payload.currentPassword = accCurrentPwd;
+    }
+
+    if (Object.keys(payload).length === 0) {
+      setAccountModalOpen(false);
+      return;
+    }
+
+    setSavingAccount(true);
+    try {
+      const res = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        user?: SessionUser;
+        detail?: string;
+      } | null;
+      if (!res.ok || !data?.user) {
+        setAccError(data?.detail || "Não foi possível salvar as alterações.");
+        return;
+      }
+      setUser(data.user);
+      toast("Conta atualizada com sucesso!", "success");
+      setAccountModalOpen(false);
+    } finally {
+      setSavingAccount(false);
+    }
+  }
 
   // Busca, filtro por mídia e ordenação do Diário
   const [diaryQuery, setDiaryQuery] = useState("");
@@ -250,19 +322,62 @@ export default function ProfilePage() {
               <h1 className="font-display text-2xl font-extrabold text-white">
                 {user.name}
               </h1>
+              <p className="mt-0.5 text-xs text-white/70">
+                {user.email || `@${user.username}`}
+              </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setConfirmLogout(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20 cursor-pointer"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sair
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openAccountModal}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20 cursor-pointer"
+            >
+              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Conta
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmLogout(true)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20 cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Sair
+            </button>
+          </div>
         </div>
       </section>
+
+      {/* Aviso de migração para contas antigas sem e-mail/senha */}
+      {!user.email || !user.hasPassword ? (
+        <section
+          aria-label="Configurar e-mail e senha"
+          className="media-card shimmer-top shimmer-blue flex flex-wrap items-center justify-between gap-4 rounded-3xl p-4 sm:p-5"
+        >
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)]">
+              <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="font-display text-sm font-bold text-[var(--text-primary)]">
+                Finalize sua conta com e-mail e senha
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Adicione um e-mail e uma senha para acessar seu diário de qualquer dispositivo com segurança. Todos os seus registros serão mantidos.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={openAccountModal}
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#0066FF] px-4 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.6)] transition hover:bg-[#1a75ff] cursor-pointer"
+          >
+            <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+            Configurar agora
+          </button>
+        </section>
+      ) : null}
 
       {/* KPIs do Diário */}
       <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
@@ -789,7 +904,7 @@ export default function ProfilePage() {
                   Sair da sua conta?
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  Tem certeza que deseja sair? Você será redirecionado para a tela inicial de perfis.
+                  Tem certeza que deseja sair? Você precisará informar seu e-mail e senha para entrar novamente.
                 </p>
               </div>
             </div>
@@ -812,6 +927,131 @@ export default function ProfilePage() {
                 {loggingOut ? "Saindo..." : "Sair da conta"}
               </button>
             </div>
+          </div>
+        </div>
+      ) : null}
+      {/* Modal de Configurações da Conta */}
+      {accountModalOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="watch-account-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingAccount) setAccountModalOpen(false);
+          }}
+        >
+          <div className="media-card shimmer-top shimmer-blue w-full max-w-md rounded-t-3xl p-6 sm:rounded-3xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="watch-account-title"
+                  className="font-display text-lg font-bold text-[var(--text-primary)]"
+                >
+                  Dados da conta
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                  Atualize seu nome, e-mail ou senha de acesso.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAccountModalOpen(false)}
+                aria-label="Fechar"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveAccount} className="mt-5 space-y-3.5">
+              <div className="space-y-1">
+                <label htmlFor="acc-name" className="text-xs font-bold text-[var(--text-secondary)]">
+                  Nome
+                </label>
+                <input
+                  id="acc-name"
+                  type="text"
+                  value={accName}
+                  maxLength={50}
+                  onChange={(e) => setAccName(e.target.value)}
+                  className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3.5 text-sm text-[var(--text-primary)] focus:border-[#0066FF] focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="acc-email" className="text-xs font-bold text-[var(--text-secondary)]">
+                  E-mail
+                </label>
+                <input
+                  id="acc-email"
+                  type="email"
+                  value={accEmail}
+                  placeholder="voce@exemplo.com"
+                  onChange={(e) => setAccEmail(e.target.value)}
+                  className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#0066FF] focus:outline-none"
+                />
+              </div>
+
+              {user.hasPassword ? (
+                <div className="space-y-1">
+                  <label htmlFor="acc-current-pwd" className="text-xs font-bold text-[var(--text-secondary)]">
+                    Senha atual (obrigatória para trocar e-mail ou senha)
+                  </label>
+                  <input
+                    id="acc-current-pwd"
+                    type="password"
+                    value={accCurrentPwd}
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    onChange={(e) => setAccCurrentPwd(e.target.value)}
+                    className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#0066FF] focus:outline-none"
+                  />
+                </div>
+              ) : null}
+
+              <div className="space-y-1">
+                <label htmlFor="acc-new-pwd" className="text-xs font-bold text-[var(--text-secondary)]">
+                  {user.hasPassword ? "Nova senha (opcional)" : "Definir senha (mínimo 8 caracteres)"}
+                </label>
+                <input
+                  id="acc-new-pwd"
+                  type="password"
+                  value={accNewPwd}
+                  autoComplete="new-password"
+                  placeholder="Mínimo de 8 caracteres"
+                  onChange={(e) => setAccNewPwd(e.target.value)}
+                  className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#0066FF] focus:outline-none"
+                />
+              </div>
+
+              {accError ? (
+                <p
+                  role="alert"
+                  className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--status-danger-text)]"
+                >
+                  {accError}
+                </p>
+              ) : null}
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={savingAccount}
+                  onClick={() => setAccountModalOpen(false)}
+                  className="min-h-11 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-card)] cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingAccount}
+                  className="min-h-11 rounded-full bg-[#0066FF] px-4 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.6)] transition hover:bg-[#1a75ff] disabled:opacity-50 cursor-pointer"
+                >
+                  {savingAccount ? "Salvando..." : "Salvar"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       ) : null}

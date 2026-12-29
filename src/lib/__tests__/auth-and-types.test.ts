@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   createSessionToken,
   hashPassword,
+  isValidEmail,
+  normalizeEmail,
+  slugifyUsernameBase,
   verifyPassword,
   verifySessionToken,
 } from "@/lib/server/auth";
@@ -10,16 +13,25 @@ import { CURATED_GAMES, CURATED_MOVIES, CURATED_PEOPLE } from "@/lib/server/demo
 
 describe("Auth & Session Security", () => {
   it("hashes and verifies passwords with scrypt", () => {
-    const hash = hashPassword("2304");
+    const hash = hashPassword("MinhaSenhaForte2026!");
     expect(hash.startsWith("scrypt$")).toBe(true);
-    expect(verifyPassword("2304", hash)).toBe(true);
-    expect(verifyPassword("9999", hash)).toBe(false);
+    expect(verifyPassword("MinhaSenhaForte2026!", hash)).toBe(true);
+    expect(verifyPassword("SenhaErrada123", hash)).toBe(false);
   });
 
   it("signs and verifies HMAC-SHA256 session tokens", () => {
     const token = createSessionToken("user-123");
     expect(verifySessionToken(token)).toBe("user-123");
     expect(verifySessionToken(`${token}tampered`)).toBeNull();
+  });
+
+  it("normalizes and validates email addresses and username slugs", () => {
+    expect(normalizeEmail("  Lucas.Silva@Email.COM  ")).toBe("lucas.silva@email.com");
+    expect(isValidEmail("lucas@watchme.app")).toBe(true);
+    expect(isValidEmail("sem-arroba.com")).toBe(false);
+    expect(isValidEmail("a@b")).toBe(false);
+    expect(slugifyUsernameBase("Lucas Henrique")).toBe("lucas.henrique");
+    expect(slugifyUsernameBase("   ")).toBe("membro");
   });
 });
 

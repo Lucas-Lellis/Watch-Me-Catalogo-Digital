@@ -118,6 +118,29 @@ export function clearSessionCookie(res: NextResponse, req: Request): void {
   });
 }
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function normalizeEmail(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+export function isValidEmail(raw: string): boolean {
+  const email = normalizeEmail(raw);
+  return email.length >= 5 && email.length <= 254 && EMAIL_REGEX.test(email);
+}
+
+export function slugifyUsernameBase(raw: string): string {
+  const slug = raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, ".")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, 24);
+  return slug.length >= 2 ? slug : "membro";
+}
+
 export async function getSessionUser(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
@@ -131,13 +154,23 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       .select({
         id: users.id,
         username: users.username,
+        email: users.email,
         name: users.name,
         avatarColor: users.avatarColor,
+        passwordHash: users.passwordHash,
       })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
-    return row ?? null;
+    if (!row) return null;
+    return {
+      id: row.id,
+      username: row.username,
+      email: row.email ?? null,
+      name: row.name,
+      avatarColor: row.avatarColor,
+      hasPassword: Boolean(row.passwordHash),
+    };
   } catch {
     return null;
   }

@@ -1,148 +1,123 @@
-import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import { hashPassword, verifyPassword } from "@/lib/server/auth";
-import { problemResponse, safeDbErrorResponse } from "@/lib/server/http";
+import {
+  clearSessionCookie,
+  getSessionUser,
+  verifyPassword,
+} from "@/lib/server/auth";
 
 export const dynamic = "force-dynamic";
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
-interface RouteContext {
-  params: Promise<{ profileId: string }>;
-}
-
-export async function PATCH(req: Request, context: RouteContext) {
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ profileId: string }> }
+) {
+  const sessionUser = await getSessionUser();
   const { profileId } = await context.params;
-  if (!UUID_RE.test(profileId)) {
-    return problemResponse(400, "Identificador inválido", "Perfil inválido.");
-  }
 
-  let body: Record<string, unknown>;
-  try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
-    return problemResponse(400, "JSON inválido", "Envie os dados em formato JSON.");
+  if (!sessionUser || sessionUser.id !== profileId) {
+    return NextResponse.json({ detail: "Acesso negado." }, { status: 403 });
   }
 
   try {
-    const db = getDb();
-    const [existing] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, profileId))
-      .limit(1);
-
-    if (!existing) {
-      return problemResponse(404, "Perfil não encontrado", "Perfil não encontrado.");
-    }
-
-    if (existing.passwordHash && body.pin !== undefined) {
-      const currentPin = String(body.currentPin ?? "").trim();
-      if (!currentPin || !verifyPassword(currentPin, existing.passwordHash)) {
-        return problemResponse(
-          401,
-          "PIN atual incorreto",
-          "Informe o PIN atual correto para alterar ou desativar a senha."
-        );
-      }
-    }
+    const body = (await req.json()) as {
+      name?: string;
+      avatarColor?: string;
+    };
 
     const updates: Partial<typeof users.$inferInsert> = {};
-
     if (typeof body.name === "string") {
       const cleanName = body.name.trim();
-      if (!cleanName || cleanName.length > 60) {
-        return problemResponse(422, "Nome inválido", "Informe um nome de até 60 caracteres.");
+      if (cleanName.length < 2 || cleanName.length > 50) {
+        return NextResponse.json(
+          { detail: "O nome deve ter entre 2 e 50 caracteres." },
+          { status: 400 }
+        );
       }
       updates.name = cleanName;
     }
-
-    if (typeof body.avatarColor === "string") {
-      const hex = body.avatarColor.trim();
-      if (!/^#[0-9a-fA-F]{6}$/.test(hex)) {
-        return problemResponse(422, "Cor inválida", "Escolha uma cor válida.");
-      }
-      updates.avatarColor = hex;
+    if (typeof body.avatarColor === "string" && HEX_COLOR.test(body.avatarColor.trim())) {
+      updates.avatarColor = body.avatarColor.trim();
     }
 
-    if (body.pin === null) {
-      updates.passwordHash = null;
-    } else if (typeof body.pin === "string" && body.pin.length > 0) {
-      const cleanPin = body.pin.replace(/\D/g, "");
-      if (cleanPin.length < 4 || cleanPin.length > 6) {
-        return problemResponse(
-          422,
-          "PIN inválido",
-          "A senha numérica precisa ter entre 4 e 6 dígitos."
-        );
-      }
-      updates.passwordHash = hashPassword(cleanPin);
-    }
-
+    const db = getDb();
     const [updated] = await db
       .update(users)
       .set(updates)
       .where(eq(users.id, profileId))
-      .returning();
+      .returning({
+        id: users.id,
+        username: users.username,
+        email: users.email,
+        name: users.name,
+        avatarColor: users.avatarColor,
+      });
 
+    if (!updated) {
+      return NextResponse.json({ detail: "Conta não encontrada." }, { status: 404 });
+    }
+
+    return NextResponse.json({ profile: updated }, { status: 200 });
+  } catch (error) {
+    console.error("PATCH /api/auth/profiles/[profileId] error:", error);
     return NextResponse.json(
-      {
-        profile: {
-          id: updated.id,
-          username: updated.username,
-          name: updated.name,
-          avatarColor: updated.avatarColor,
-          hasPin: Boolean(updated.passwordHash),
-        },
-      },
-      { status: 200 }
+      { detail: "Não foi possível atualizar a conta." },
+      { status: 500 }
     );
-  } catch (err) {
-    return safeDbErrorResponse("PATCH /api/auth/profiles/[profileId]", err);
   }
 }
 
-export async function DELETE(req: Request, context: RouteContext) {
+export async function DELETE(
+  req: Request,
+  context: { params: Promise<{ profileId: string }> }
+) {
+  const sessionUser = await getSessionUser();
   const { profileId } = await context.params;
-  if (!UUID_RE.test(profileId)) {
-    return problemResponse(400, "Identificador inválido", "Perfil inválido.");
-  }
 
-  let body: Record<string, unknown> = {};
-  try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
-    body = {};
+  if (!sessionUser || sessionUser.id !== profileId) {
+    return NextResponse.json({ detail: "Acesso negado." }, { status: 403 });
   }
 
   try {
+    const body = (await req.json().catch(() => ({}))) as {
+      password?: string;
+    };
+
     const db = getDb();
     const [existing] = await db
-      .select()
+      .select({ id: users.id, passwordHash: users.passwordHash })
       .from(users)
       .where(eq(users.id, profileId))
       .limit(1);
 
     if (!existing) {
-      return problemResponse(404, "Perfil não encontrado", "Perfil não encontrado.");
+      return NextResponse.json({ detail: "Conta não encontrada." }, { status: 404 });
     }
 
     if (existing.passwordHash) {
-      const currentPin = String(body.currentPin ?? "").trim();
-      if (!currentPin || !verifyPassword(currentPin, existing.passwordHash)) {
-        return problemResponse(
-          401,
-          "PIN atual incorreto",
-          "Informe o PIN atual correto para excluir este perfil."
+      const pwd = typeof body.password === "string" ? body.password : "";
+      if (!pwd || !verifyPassword(pwd, existing.passwordHash)) {
+        return NextResponse.json(
+          { detail: "Senha incorreta. Informe sua senha para excluir a conta." },
+          { status: 401 }
         );
       }
     }
 
     await db.delete(users).where(eq(users.id, profileId));
-    return NextResponse.json({ deleted: true, id: profileId }, { status: 200 });
-  } catch (err) {
-    return safeDbErrorResponse("DELETE /api/auth/profiles/[profileId]", err);
+
+    const res = NextResponse.json({ ok: true }, { status: 200 });
+    clearSessionCookie(res, req);
+    return res;
+  } catch (error) {
+    console.error("DELETE /api/auth/profiles/[profileId] error:", error);
+    return NextResponse.json(
+      { detail: "Não foi possível excluir a conta." },
+      { status: 500 }
+    );
   }
 }
