@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
@@ -13,6 +13,7 @@ import {
   Gamepad2,
   Heart,
   Loader2,
+  Sparkles,
   Star,
   Tv,
   User,
@@ -29,9 +30,17 @@ import {
 
 const QUICK_RATINGS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] as const;
 
-export function MediaCard({ item }: { item: UnifiedMediaItem }) {
+export const MediaCard = memo(function MediaCard({
+  item,
+  priority = false,
+}: {
+  item: UnifiedMediaItem;
+  priority?: boolean;
+}) {
   const { user, userLogs, upsertUserLog, removeUserLog, toast } = useApp();
   const userLog = userLogs[getUserLogKey(item.mediaType, item.externalId)];
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const [busyAction, setBusyAction] = useState<"backlog" | "fav" | "modal" | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   const [draftStatus, setDraftStatus] = useState<LogStatus>("completed");
@@ -242,11 +251,13 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
       ? Film
       : item.mediaType === "tv"
         ? Tv
-        : item.mediaType === "game"
-          ? Gamepad2
-          : item.mediaType === "book"
-            ? BookOpen
-            : User;
+        : item.mediaType === "anime"
+          ? Sparkles
+          : item.mediaType === "game"
+            ? Gamepad2
+            : item.mediaType === "book"
+              ? BookOpen
+              : User;
 
   const shimmerClass =
     item.mediaType === "movie"
@@ -320,16 +331,30 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
       href={href}
       className={`media-card media-card-interactive shimmer-top ${shimmerClass} ${
         statusMeta ? statusMeta.ringClass : ""
-      } group flex flex-col overflow-hidden rounded-[20px]`}
+      } group flex flex-col overflow-hidden rounded-[20px] [content-visibility:auto] [contain-intrinsic-size:240px_380px]`}
     >
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-[var(--surface-subtle)]">
-        {item.posterUrl ? (
-          <img
-            src={item.posterUrl}
-            alt={item.title}
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]"
-          />
+        {item.posterUrl && !imgError ? (
+          <>
+            {!imgLoaded ? (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 animate-pulse bg-gradient-to-br from-[var(--surface-subtle)] via-[var(--surface-card)] to-[var(--surface-subtle)]"
+              />
+            ) : null}
+            <img
+              src={item.posterUrl}
+              alt={item.title}
+              loading={priority ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : "auto"}
+              decoding="async"
+              onLoad={() => setImgLoaded(true)}
+              onError={() => setImgError(true)}
+              className={`h-full w-full object-cover transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06] ${
+                imgLoaded ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          </>
         ) : (
           <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
             <TypeIcon className="h-10 w-10 opacity-40" aria-hidden="true" />
@@ -617,4 +642,4 @@ export function MediaCard({ item }: { item: UnifiedMediaItem }) {
       : null}
     </>
   );
-}
+});

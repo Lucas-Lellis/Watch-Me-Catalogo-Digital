@@ -90,6 +90,8 @@ export interface MediaLogDto {
   rating: number | null;
   review: string | null;
   isFavorite: boolean;
+  progressCurrent?: number;
+  progressTotal?: number | null;
   loggedAt: string;
   updatedAt: string;
 }
@@ -145,6 +147,8 @@ export interface CommunityReviewDto {
   rating: number | null; // 0.5-5.0
   review: string | null;
   isFavorite: boolean;
+  progressCurrent?: number;
+  progressTotal?: number | null;
   loggedAt: string;
   updatedAt: string;
   author: CommunityAuthorDto;

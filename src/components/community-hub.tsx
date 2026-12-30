@@ -62,13 +62,86 @@ function MediaIcon({ type, className }: { type: MediaType; className?: string })
 }
 
 export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) {
-  const { user, toast } = useApp();
+  const { user, userLogs, toast } = useApp();
   const [data, setData] = useState<CommunityHubDto>(initialData);
   const [activeTab, setActiveTab] = useState<CommunityTab>("feed");
   const [mediaFilter, setMediaFilter] = useState<FeedMediaFilter>("all");
   const [feedQuery, setFeedQuery] = useState("");
   const [onlyWithReview, setOnlyWithReview] = useState(false);
   const [busyReactionKey, setBusyReactionKey] = useState<string | null>(null);
+
+  // Compatibilidade / Match de gosto + "O que ambos querem ver"
+  const friendMatches = useMemo(() => {
+    if (!user) return [];
+    const byAuthor = new Map<
+      string,
+      {
+        author: { id: string; name: string; avatarColor: string };
+        diffs: number[];
+        sharedBacklog: Array<{ mediaType: MediaType; externalId: string; title: string }>;
+      }
+    >();
+
+    for (const entry of data.feed) {
+      if (entry.author.id === user.id) continue;
+      const myLog = userLogs[`${entry.mediaType}:${entry.externalId}`];
+      if (!myLog) continue;
+
+      let bucket = byAuthor.get(entry.author.id);
+      if (!bucket) {
+        bucket = {
+          author: {
+            id: entry.author.id,
+            name: entry.author.name,
+            avatarColor: entry.author.avatarColor,
+          },
+          diffs: [],
+          sharedBacklog: [],
+        };
+        byAuthor.set(entry.author.id, bucket);
+      }
+
+      if (
+        typeof entry.rating === "number" &&
+        typeof myLog.rating === "number"
+      ) {
+        bucket.diffs.push(Math.abs(entry.rating - myLog.rating));
+      }
+      if (
+        entry.status === "backlog" &&
+        myLog.status === "backlog" &&
+        !bucket.sharedBacklog.some(
+          (x) => x.mediaType === entry.mediaType && x.externalId === entry.externalId
+        )
+      ) {
+        bucket.sharedBacklog.push({
+          mediaType: entry.mediaType,
+          externalId: entry.externalId,
+          title: entry.titleSnapshot,
+        });
+      }
+    }
+
+    return Array.from(byAuthor.values())
+      .filter((b) => b.diffs.length > 0 || b.sharedBacklog.length > 0)
+      .map((b) => {
+        const avgDiff =
+          b.diffs.length > 0
+            ? b.diffs.reduce((s, d) => s + d, 0) / b.diffs.length
+            : 1;
+        const matchPct =
+          b.diffs.length > 0
+            ? Math.max(25, Math.min(100, Math.round((1 - avgDiff / 4.5) * 100)))
+            : 75;
+        return {
+          ...b,
+          commonRated: b.diffs.length,
+          matchPct,
+        };
+      })
+      .sort((a, b) => b.matchPct - a.matchPct)
+      .slice(0, 4);
+  }, [user, userLogs, data.feed]);
 
   const filteredFeed = useMemo(() => {
     const q = feedQuery.trim().toLowerCase();
@@ -269,6 +342,67 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
           )}
         </div>
       </section>
+
+      {/* Compatibilidade / Match com amigos na Comunidade */}
+      {user && friendMatches.length > 0 ? (
+        <section className="media-card shimmer-top shimmer-purple rounded-3xl p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Heart className="h-4 w-4 text-fuchsia-400" aria-hidden="true" />
+              <h2 className="font-display text-sm font-extrabold text-[var(--text-primary)]">
+                Match de Gosto com a Comunidade
+              </h2>
+            </div>
+            <span className="text-[11px] text-[var(--text-muted)]">
+              Baseado nas notas e listas em comum
+            </span>
+          </div>
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {friendMatches.map((fm) => (
+              <div
+                key={fm.author.id}
+                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/75 p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold text-white"
+                      style={{ backgroundColor: fm.author.avatarColor }}
+                    >
+                      {fm.author.name.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-[var(--text-primary)]">
+                        {fm.author.name}
+                      </p>
+                      <p className="text-[10px] text-[var(--text-muted)]">
+                        {fm.commonRated} em comum
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-xs font-extrabold text-emerald-400">
+                    {fm.matchPct}%
+                  </span>
+                </div>
+                {fm.sharedBacklog.length > 0 ? (
+                  <p className="mt-2 truncate text-[11px] text-[var(--text-secondary)]">
+                    Ambos querem ver:{" "}
+                    <Link
+                      href={getMediaHref(
+                        fm.sharedBacklog[0].mediaType,
+                        fm.sharedBacklog[0].externalId
+                      )}
+                      className="font-bold text-[var(--accent-primary-text)] hover:underline"
+                    >
+                      {fm.sharedBacklog[0].title}
+                    </Link>
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {/* Navegação por Abas com contadores */}
       <div className="flex justify-center sm:justify-start">

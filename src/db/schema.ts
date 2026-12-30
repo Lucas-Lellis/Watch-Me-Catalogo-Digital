@@ -42,6 +42,8 @@ export const mediaLogs = pgTable(
     rating: numeric("rating", { precision: 2, scale: 1 }), // 0.5 a 5.0
     review: text("review"),
     isFavorite: boolean("is_favorite").notNull().default(false),
+    progressCurrent: integer("progress_current").notNull().default(0),
+    progressTotal: integer("progress_total"),
     loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

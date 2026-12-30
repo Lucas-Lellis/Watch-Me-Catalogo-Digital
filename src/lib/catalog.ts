@@ -11,6 +11,29 @@ import {
   searchTmdbMulti,
 } from "@/lib/tmdb";
 
+interface CatalogCacheEntry {
+  expiresAt: number;
+  data: {
+    items: UnifiedMediaItem[];
+    hasMore: boolean;
+    liveSource: boolean;
+  };
+}
+
+const CATALOG_CACHE_TTL_MS = 2 * 60 * 1000;
+const CATALOG_CACHE_MAX = 80;
+
+const globalForCatalogCache = globalThis as unknown as {
+  __watchMeCatalogCache?: Map<string, CatalogCacheEntry>;
+};
+
+function getCatalogCache(): Map<string, CatalogCacheEntry> {
+  if (!globalForCatalogCache.__watchMeCatalogCache) {
+    globalForCatalogCache.__watchMeCatalogCache = new Map();
+  }
+  return globalForCatalogCache.__watchMeCatalogCache;
+}
+
 export async function getCatalogByCategory(
   category: CatalogCategory,
   ranking: RankingKind = "top_rated",
@@ -26,48 +49,71 @@ export async function getCatalogByCategory(
   const cleanGenre = genre && genre !== "Todos" ? genre : undefined;
   const cleanYear = year && year !== "all" ? year : undefined;
 
+  const cacheKey = `${category}|${ranking}|${safePage}|${cleanGenre ?? ""}|${cleanYear ?? ""}`;
+  const cache = getCatalogCache();
+  const cached = cache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+
+  let result: {
+    items: UnifiedMediaItem[];
+    hasMore: boolean;
+    liveSource: boolean;
+  };
+
   if (category === "movie") {
     const res = await getTmdbMovies(ranking, safePage, cleanGenre, cleanYear);
-    return {
+    result = {
       ...res,
       items: await enrichMediaItemsWithCommunity(res.items),
       liveSource: hasTmdbKey(),
     };
-  }
-  if (category === "tv") {
+  } else if (category === "tv") {
     const res = await getTmdbTv(ranking, safePage, cleanGenre, cleanYear);
-    return {
+    result = {
       ...res,
       items: await enrichMediaItemsWithCommunity(res.items),
       liveSource: hasTmdbKey(),
     };
-  }
-  if (category === "anime") {
+  } else if (category === "anime") {
     const res = await getJikanAnime(ranking, safePage, cleanGenre, cleanYear);
-    return {
+    result = {
       ...res,
       items: await enrichMediaItemsWithCommunity(res.items),
       liveSource: true,
     };
-  }
-  if (category === "game") {
+  } else if (category === "game") {
     const res = await getRawgGames(ranking, safePage, cleanGenre, cleanYear);
-    return {
+    result = {
       ...res,
       items: await enrichMediaItemsWithCommunity(res.items),
       liveSource: hasRawgKey(),
     };
-  }
-  if (category === "book") {
+  } else if (category === "book") {
     const res = await getOpenLibraryBooks(ranking, safePage, cleanGenre, cleanYear);
-    return {
+    result = {
       ...res,
       items: await enrichMediaItemsWithCommunity(res.items),
       liveSource: true,
     };
+  } else {
+    const res = await getTmdbPeople(category, ranking, safePage);
+    result = { ...res, liveSource: hasTmdbKey() };
   }
-  const res = await getTmdbPeople(category, ranking, safePage);
-  return { ...res, liveSource: hasTmdbKey() };
+
+  if (result.items.length > 0) {
+    if (cache.size >= CATALOG_CACHE_MAX) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey) cache.delete(oldestKey);
+    }
+    cache.set(cacheKey, {
+      expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
+      data: result,
+    });
+  }
+
+  return result;
 }
 
 export async function searchUnifiedCatalog(query: string) {

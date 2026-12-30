@@ -23,6 +23,8 @@ const UpsertLogSchema = z.object({
     .optional(),
   review: z.string().trim().max(1200).nullable().optional(),
   isFavorite: z.boolean().default(false),
+  progressCurrent: z.number().int().min(0).max(100000).optional(),
+  progressTotal: z.number().int().min(1).max(100000).nullable().optional(),
   loggedAt: z.string().datetime().optional(),
 });
 
@@ -37,6 +39,8 @@ function serializeLog(row: typeof mediaLogs.$inferSelect) {
     rating: row.rating !== null ? Number(row.rating) : null,
     review: row.review,
     isFavorite: row.isFavorite,
+    progressCurrent: row.progressCurrent ?? 0,
+    progressTotal: row.progressTotal ?? null,
     loggedAt: row.loggedAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -122,6 +126,8 @@ export async function POST(req: Request) {
         rating: d.rating != null ? d.rating.toFixed(1) : null,
         review: d.review?.trim() || null,
         isFavorite: d.isFavorite,
+        progressCurrent: d.progressCurrent ?? 0,
+        progressTotal: d.progressTotal ?? null,
         loggedAt: loggedDate,
         updatedAt: now,
       })
@@ -134,6 +140,8 @@ export async function POST(req: Request) {
           rating: d.rating != null ? d.rating.toFixed(1) : null,
           review: d.review?.trim() || null,
           isFavorite: d.isFavorite,
+          ...(d.progressCurrent !== undefined ? { progressCurrent: d.progressCurrent } : {}),
+          ...(d.progressTotal !== undefined ? { progressTotal: d.progressTotal } : {}),
           loggedAt: loggedDate,
           updatedAt: now,
         },

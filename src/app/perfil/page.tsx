@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/components/app-providers";
+import { WrappedModal } from "@/components/wrapped-modal";
 import {
   getMediaTypeLabel,
   getStatusLabel,
@@ -48,6 +49,7 @@ export default function ProfilePage() {
   const [creatingList, setCreatingList] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [wrappedOpen, setWrappedOpen] = useState(false);
 
   // Modal de Configurações da Conta (e-mail, senha, nome)
   const [accountModalOpen, setAccountModalOpen] = useState(false);
@@ -185,6 +187,37 @@ export default function ProfilePage() {
     } finally {
       setCreatingList(false);
     }
+  }
+
+  async function handleIncrementProgress(item: MediaLogDto, delta: number) {
+    const nextVal = Math.max(0, (item.progressCurrent ?? 0) + delta);
+    setLogs((prev) =>
+      prev.map((l) =>
+        l.id === item.id ? { ...l, progressCurrent: nextVal } : l
+      )
+    );
+    await fetch("/api/logs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mediaType: item.mediaType,
+        externalId: item.externalId,
+        titleSnapshot: item.titleSnapshot,
+        posterSnapshot: item.posterSnapshot,
+        status: item.status,
+        rating: item.rating,
+        review: item.review,
+        isFavorite: item.isFavorite,
+        progressCurrent: nextVal,
+        progressTotal: item.progressTotal ?? null,
+      }),
+    });
+    toast(
+      item.mediaType === "book"
+        ? `${item.titleSnapshot}: pág. ${nextVal}`
+        : `${item.titleSnapshot}: ep. ${nextVal}`,
+      "success"
+    );
   }
 
   async function handleDeleteLog(id: string) {
@@ -330,7 +363,15 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setWrappedOpen(true)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0066FF] px-4 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(0,102,255,0.6)] transition hover:bg-[#1a75ff] cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              Wrapped
+            </button>
             <button
               type="button"
               onClick={openAccountModal}
@@ -454,33 +495,57 @@ export default function ProfilePage() {
             </div>
           </div>
           <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {inProgressItems.map((item) => (
-              <Link
-                key={item.id}
-                href={getItemHref(item.mediaType, item.externalId)}
-                className="group flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/75 p-2.5 transition hover:border-[var(--accent-primary-border)] hover:bg-[var(--surface-card)]"
-              >
-                {item.posterSnapshot ? (
-                  <img
-                    src={item.posterSnapshot}
-                    alt={item.titleSnapshot}
-                    className="h-14 w-10 shrink-0 rounded-xl object-cover"
-                  />
-                ) : (
-                  <div className="flex h-14 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-card)] text-[var(--text-muted)]">
-                    <Film className="h-4 w-4" />
-                  </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-sm font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary-text)]">
-                    {item.titleSnapshot}
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
-                    {getMediaTypeLabel(item.mediaType)} · {getStatusLabel(item.mediaType, item.status)}
-                  </p>
+            {inProgressItems.map((item) => {
+              const supportsProgress =
+                item.mediaType === "tv" ||
+                item.mediaType === "anime" ||
+                item.mediaType === "book";
+              const unit = item.mediaType === "book" ? "pág." : "ep.";
+              const step = item.mediaType === "book" ? 10 : 1;
+              return (
+                <div
+                  key={item.id}
+                  className="group flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/75 p-2.5 transition hover:border-[var(--accent-primary-border)] hover:bg-[var(--surface-card)]"
+                >
+                  <Link
+                    href={getItemHref(item.mediaType, item.externalId)}
+                    className="flex min-w-0 flex-1 items-center gap-3"
+                  >
+                    {item.posterSnapshot ? (
+                      <img
+                        src={item.posterSnapshot}
+                        alt={item.titleSnapshot}
+                        className="h-14 w-10 shrink-0 rounded-xl object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-14 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-card)] text-[var(--text-muted)]">
+                        <Film className="h-4 w-4" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-display text-sm font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary-text)]">
+                        {item.titleSnapshot}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                        {getMediaTypeLabel(item.mediaType)}
+                        {supportsProgress
+                          ? ` · ${unit} ${item.progressCurrent ?? 0}${item.progressTotal ? `/${item.progressTotal}` : ""}`
+                          : ` · ${getStatusLabel(item.mediaType, item.status)}`}
+                      </p>
+                    </div>
+                  </Link>
+                  {supportsProgress ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleIncrementProgress(item, step)}
+                      className="inline-flex h-8 shrink-0 items-center rounded-full bg-[#0066FF] px-2.5 font-mono text-[11px] font-extrabold text-white transition hover:bg-[#1a75ff] cursor-pointer"
+                    >
+                      +{step} {unit}
+                    </button>
+                  ) : null}
                 </div>
-              </Link>
-            ))}
+              );
+            })}
           </div>
         </section>
       ) : null}
@@ -1062,6 +1127,13 @@ export default function ProfilePage() {
           </div>
         </div>
       ) : null}
+
+      <WrappedModal
+        open={wrappedOpen}
+        onClose={() => setWrappedOpen(false)}
+        userName={user.name}
+        logs={logs}
+      />
     </main>
   );
 }

@@ -1,0 +1,189 @@
+"use client";
+
+import { useMemo } from "react";
+import {
+  BookOpen,
+  Film,
+  Gamepad2,
+  Sparkles,
+  Star,
+  Trophy,
+  Tv,
+  X,
+} from "lucide-react";
+import type { MediaLogDto } from "@/lib/types";
+
+interface WrappedModalProps {
+  open: boolean;
+  onClose: () => void;
+  userName: string;
+  logs: MediaLogDto[];
+}
+
+export function WrappedModal({
+  open,
+  onClose,
+  userName,
+  logs,
+}: WrappedModalProps) {
+  const currentYear = new Date().getFullYear();
+
+  const stats = useMemo(() => {
+    const yearLogs = logs.filter((l) => {
+      const y = new Date(l.updatedAt || l.loggedAt).getFullYear();
+      return y === currentYear && l.mediaType !== "person";
+    });
+    const base = yearLogs.length > 0 ? yearLogs : logs.filter((l) => l.mediaType !== "person");
+    const completed = base.filter((l) => l.status === "completed");
+
+    const counts = {
+      movie: completed.filter((l) => l.mediaType === "movie").length,
+      tv: completed.filter((l) => l.mediaType === "tv").length,
+      anime: completed.filter((l) => l.mediaType === "anime").length,
+      game: completed.filter((l) => l.mediaType === "game").length,
+      book: completed.filter((l) => l.mediaType === "book").length,
+    };
+
+    const rated = base.filter((l) => typeof l.rating === "number" && l.rating > 0);
+    const avg =
+      rated.length > 0
+        ? rated.reduce((s, l) => s + (l.rating ?? 0), 0) / rated.length
+        : null;
+
+    const top5 = [...rated]
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+      .slice(0, 5);
+
+    const catEntries = [
+      { label: "Filmes", count: counts.movie },
+      { label: "Séries", count: counts.tv },
+      { label: "Animes", count: counts.anime },
+      { label: "Jogos", count: counts.game },
+      { label: "Livros", count: counts.book },
+    ].sort((a, b) => b.count - a.count);
+
+    return {
+      isAllTime: yearLogs.length === 0,
+      totalCompleted: completed.length,
+      counts,
+      avg,
+      top5,
+      favoriteCategory: catEntries[0]?.count ? catEntries[0].label : "Variado",
+    };
+  }, [logs, currentYear]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Retrospectiva Watch Me"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="media-hero relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/15 p-6 text-white shadow-2xl sm:p-8">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar retrospectiva"
+          className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+        >
+          <X className="h-4 w-4" />
+        </button>
+
+        <div className="space-y-6">
+          <div>
+            <p className="font-mono text-[11px] font-bold tracking-[0.22em] text-sky-300 uppercase">
+              Watch Me Wrapped · {stats.isAllTime ? "Geral" : currentYear}
+            </p>
+            <h2 className="font-display mt-1 text-2xl font-extrabold sm:text-3xl">
+              Sua Retrospectiva, {userName.split(" ")[0]}
+            </h2>
+            <p className="mt-1 text-xs text-white/75">
+              Categoria favorita:{" "}
+              <strong className="text-sky-300">{stats.favoriteCategory}</strong>
+              {stats.avg !== null ? (
+                <>
+                  {" "}
+                  · Nota média:{" "}
+                  <strong className="font-mono text-amber-300">
+                    ★ {stats.avg.toFixed(1)}
+                  </strong>
+                </>
+              ) : null}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {[
+              { label: "Filmes", val: stats.counts.movie, icon: Film, color: "text-sky-300" },
+              { label: "Séries", val: stats.counts.tv, icon: Tv, color: "text-emerald-300" },
+              { label: "Animes", val: stats.counts.anime, icon: Sparkles, color: "text-pink-300" },
+              { label: "Jogos", val: stats.counts.game, icon: Gamepad2, color: "text-purple-300" },
+              { label: "Livros", val: stats.counts.book, icon: BookOpen, color: "text-amber-300" },
+            ].map(({ label, val, icon: Icon, color }) => (
+              <div
+                key={label}
+                className="rounded-2xl border border-white/10 bg-white/8 p-3 text-center"
+              >
+                <Icon className={`mx-auto h-4 w-4 ${color}`} aria-hidden="true" />
+                <p className="mt-1.5 font-mono text-2xl font-extrabold tabular-nums">
+                  {val}
+                </p>
+                <p className="text-[10px] font-bold tracking-wider text-white/70 uppercase">
+                  {label}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {stats.top5.length > 0 ? (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Trophy className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-white/90">
+                  Seu Top {stats.top5.length}
+                </h3>
+              </div>
+              <div className="space-y-2">
+                {stats.top5.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/8 px-3.5 py-2.5"
+                  >
+                    <span className="font-mono text-sm font-extrabold text-amber-300">
+                      #{idx + 1}
+                    </span>
+                    {item.posterSnapshot ? (
+                      <img
+                        src={item.posterSnapshot}
+                        alt={item.titleSnapshot}
+                        className="h-11 w-8 shrink-0 rounded-lg object-cover"
+                      />
+                    ) : null}
+                    <span className="min-w-0 flex-1 truncate font-display text-sm font-bold">
+                      {item.titleSnapshot}
+                    </span>
+                    {item.rating !== null ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 font-mono text-xs font-extrabold text-amber-300">
+                        <Star className="h-3 w-3 fill-current" />
+                        {item.rating.toFixed(1)}
+                      </span>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="rounded-2xl border border-white/10 bg-white/8 p-4 text-center text-xs text-white/75">
+              Avalie suas obras favoritas para montar seu Top 5 na retrospectiva!
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

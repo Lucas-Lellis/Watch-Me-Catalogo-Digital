@@ -40,20 +40,21 @@ export default async function MediaDetailPage({
     notFound();
   }
 
-  const detail =
+  const [detail, viewer] = await Promise.all([
     type === "game"
-      ? await getRawgGameDetail(id)
+      ? getRawgGameDetail(id)
       : type === "book"
-        ? await getOpenLibraryBookDetail(id)
+        ? getOpenLibraryBookDetail(id)
         : type === "anime"
-          ? await getJikanAnimeDetail(id)
-          : await getTmdbMediaDetail(type, id);
+          ? getJikanAnimeDetail(id)
+          : getTmdbMediaDetail(type, id),
+    getSessionUser(),
+  ]);
 
   if (!detail) {
     notFound();
   }
 
-  const viewer = await getSessionUser();
   const community = await getMediaCommunityBreakdown({
     mediaType: detail.mediaType,
     externalId: detail.externalId,

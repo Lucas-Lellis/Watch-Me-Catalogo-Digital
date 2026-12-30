@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
@@ -252,42 +252,50 @@ export function CatalogExplorer({
     };
   }, []);
 
-  // Prefetch silencioso das demais categorias em segundo plano para troca instantânea (0ms)
+  const prefetchCategory = useCallback((cat: CatalogCategory) => {
+    const key = `${cat}|top_rated|Todos|all`;
+    if (cacheRef.current.has(key)) return;
+    const params = new URLSearchParams({
+      category: cat,
+      ranking: "top_rated",
+      page: "1",
+    });
+    fetch(`/api/catalog?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            items?: UnifiedMediaItem[];
+            hasMore?: boolean;
+            liveSource?: boolean;
+          } | null
+        ) => {
+          if (data?.items) {
+            cacheRef.current.set(key, {
+              items: data.items,
+              hasMore: Boolean(data.hasMore),
+              liveSource: Boolean(data.liveSource),
+            });
+          }
+        }
+      )
+      .catch(() => {});
+  }, []);
+
+  // Prefetch escalonado das demais categorias (sem competir com os pôsteres da tela inicial)
   useEffect(() => {
     const categoriesToWarm: CatalogCategory[] = ["tv", "anime", "game", "book", "actor", "director"];
-    const timer = window.setTimeout(() => {
-      for (const cat of categoriesToWarm) {
-        const key = `${cat}|top_rated|Todos|all`;
-        if (cacheRef.current.has(key)) continue;
-        const params = new URLSearchParams({
-          category: cat,
-          ranking: "top_rated",
-          page: "1",
-        });
-        fetch(`/api/catalog?${params.toString()}`)
-          .then((res) => (res.ok ? res.json() : null))
-          .then(
-            (
-              data: {
-                items?: UnifiedMediaItem[];
-                hasMore?: boolean;
-                liveSource?: boolean;
-              } | null
-            ) => {
-              if (data?.items) {
-                cacheRef.current.set(key, {
-                  items: data.items,
-                  hasMore: Boolean(data.hasMore),
-                  liveSource: Boolean(data.liveSource),
-                });
-              }
-            }
-          )
-          .catch(() => {});
-      }
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, []);
+    const timers: number[] = [];
+    categoriesToWarm.forEach((cat, idx) => {
+      const t = window.setTimeout(() => {
+        prefetchCategory(cat);
+      }, 1200 + idx * 450);
+      timers.push(t);
+    });
+    return () => {
+      for (const t of timers) window.clearTimeout(t);
+    };
+  }, [prefetchCategory]);
 
   useEffect(() => {
     if (isFirstRender.current) {
@@ -711,6 +719,7 @@ export function CatalogExplorer({
                 type="button"
                 role="tab"
                 aria-selected={active}
+                onMouseEnter={() => prefetchCategory(id)}
                 onClick={() => handleCategoryChange(id)}
                 className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-all cursor-pointer ${
                   active
@@ -1062,8 +1071,12 @@ export function CatalogExplorer({
             aria-label="Resultados do catálogo"
             className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
           >
-            {visibleItems.map((item) => (
-              <MediaCard key={`${item.mediaType}:${item.externalId}`} item={item} />
+            {visibleItems.map((item, idx) => (
+              <MediaCard
+                key={`${item.mediaType}:${item.externalId}`}
+                item={item}
+                priority={idx < 8}
+              />
             ))}
           </section>
 

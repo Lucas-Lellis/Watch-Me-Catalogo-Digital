@@ -77,7 +77,7 @@ function mapDocToUnified(doc: OlSearchDoc, fallbackGenre?: string): UnifiedMedia
     externalId: workId,
     title: doc.title,
     subtitle: "Livro",
-    posterUrl: coverUrl(doc.cover_i, "L"),
+    posterUrl: coverUrl(doc.cover_i, "M"),
     backdropUrl: coverUrl(doc.cover_i, "L"),
     rating: rating10,
     releaseDate: doc.first_publish_year ? `${doc.first_publish_year}-01-01` : null,

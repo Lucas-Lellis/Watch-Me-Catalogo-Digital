@@ -8,6 +8,14 @@ import { CURATED_GAMES } from "@/lib/server/demo-catalog";
 
 const RAWG_BASE = "https://api.rawg.io/api";
 
+function optimizeRawgCardImage(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (url.includes("/media/resize/") || url.includes("/media/crop/")) return url;
+  return url
+    .replace("https://media.rawg.io/media/games/", "https://media.rawg.io/media/resize/640/-/games/")
+    .replace("https://media.rawg.io/media/screenshots/", "https://media.rawg.io/media/resize/640/-/screenshots/");
+}
+
 export function hasRawgKey(): boolean {
   return Boolean(process.env.RAWG_API_KEY?.trim());
 }
@@ -128,7 +136,7 @@ export async function getRawgGames(
       mediaType: "game",
       externalId: String(g.id),
       title: g.name,
-      posterUrl: g.background_image,
+      posterUrl: optimizeRawgCardImage(g.background_image),
       backdropUrl: g.background_image,
       rating: g.metacritic
         ? Number((g.metacritic / 10).toFixed(1))
