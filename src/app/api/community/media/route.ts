@@ -6,7 +6,7 @@ import type { MediaType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const VALID_TYPES = new Set<MediaType>(["movie", "tv", "game", "book", "person"]);
+const VALID_TYPES = new Set<MediaType>(["movie", "tv", "anime", "game", "book", "person"]);
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);

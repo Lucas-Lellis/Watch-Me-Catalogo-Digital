@@ -36,7 +36,7 @@ import {
 } from "@/lib/types";
 
 type CommunityTab = "feed" | "league" | "top" | "lists";
-type FeedMediaFilter = "all" | "movie" | "tv" | "game" | "book";
+type FeedMediaFilter = "all" | "movie" | "tv" | "anime" | "game" | "book";
 
 function formatPublishedDate(iso: string): string {
   const date = new Date(iso);
@@ -327,6 +327,7 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
                   { id: "all", label: "Todos" },
                   { id: "movie", label: "Filmes" },
                   { id: "tv", label: "Séries" },
+                  { id: "anime", label: "Animes" },
                   { id: "game", label: "Jogos" },
                   { id: "book", label: "Livros" },
                 ] as const

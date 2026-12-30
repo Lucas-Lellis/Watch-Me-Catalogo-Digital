@@ -1,4 +1,5 @@
 import type { CatalogCategory, RankingKind, UnifiedMediaItem } from "@/lib/types";
+import { getJikanAnime, searchJikanAnime } from "@/lib/anime";
 import { getOpenLibraryBooks, searchOpenLibraryBooks } from "@/lib/books";
 import { getRawgGames, hasRawgKey, searchRawgGames } from "@/lib/rawg";
 import { enrichMediaItemsWithCommunity } from "@/lib/server/community";
@@ -41,6 +42,14 @@ export async function getCatalogByCategory(
       liveSource: hasTmdbKey(),
     };
   }
+  if (category === "anime") {
+    const res = await getJikanAnime(ranking, safePage, cleanGenre, cleanYear);
+    return {
+      ...res,
+      items: await enrichMediaItemsWithCommunity(res.items),
+      liveSource: true,
+    };
+  }
   if (category === "game") {
     const res = await getRawgGames(ranking, safePage, cleanGenre, cleanYear);
     return {
@@ -62,20 +71,23 @@ export async function getCatalogByCategory(
 }
 
 export async function searchUnifiedCatalog(query: string) {
-  const [tmdb, games, books] = await Promise.all([
+  const [tmdb, anime, games, books] = await Promise.all([
     searchTmdbMulti(query),
+    searchJikanAnime(query),
     searchRawgGames(query),
     searchOpenLibraryBooks(query),
   ]);
   return {
     movies: tmdb.movies,
     tv: tmdb.tv,
+    anime,
     games,
     books,
     people: tmdb.people,
     total:
       tmdb.movies.length +
       tmdb.tv.length +
+      anime.length +
       games.length +
       books.length +
       tmdb.people.length,

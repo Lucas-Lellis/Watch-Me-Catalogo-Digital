@@ -34,10 +34,33 @@ import { getMediaTypeLabel, type CatalogCategory, type RankingKind, type Unified
 const CATEGORIES: Array<{ id: CatalogCategory; label: string; icon: typeof Film }> = [
   { id: "movie", label: "Filmes", icon: Film },
   { id: "tv", label: "Séries", icon: Tv },
+  { id: "anime", label: "Animes", icon: Sparkles },
   { id: "game", label: "Jogos", icon: Gamepad2 },
   { id: "book", label: "Livros", icon: BookOpen },
   { id: "actor", label: "Atores", icon: Users },
   { id: "director", label: "Diretores", icon: Clapperboard },
+];
+
+const ANIME_GENRE_PILLS = [
+  "Todos",
+  "Ação",
+  "Aventura",
+  "Shonen",
+  "Seinen",
+  "Fantasia",
+  "Isekai",
+  "Ficção Científica",
+  "Drama",
+  "Comédia",
+  "Romance",
+  "Suspense",
+  "Mistério",
+  "Sobrenatural",
+  "Psicológico",
+  "Terror",
+  "Esportes",
+  "Slice of Life",
+  "Mecha",
 ];
 
 const GAME_GENRE_PILLS = [
@@ -131,6 +154,7 @@ const TV_GENRE_PILLS = MOVIE_GENRE_PILLS;
 interface SearchResults {
   movies: UnifiedMediaItem[];
   tv: UnifiedMediaItem[];
+  anime: UnifiedMediaItem[];
   games: UnifiedMediaItem[];
   books: UnifiedMediaItem[];
   people: UnifiedMediaItem[];
@@ -144,6 +168,7 @@ const SEARCH_SECTIONS: Array<{
 }> = [
   { key: "movies", label: "Filmes", icon: Film },
   { key: "tv", label: "Séries", icon: Tv },
+  { key: "anime", label: "Animes", icon: Sparkles },
   { key: "games", label: "Jogos", icon: Gamepad2 },
   { key: "books", label: "Livros", icon: BookOpen },
   { key: "people", label: "Pessoas", icon: Users },
@@ -229,7 +254,7 @@ export function CatalogExplorer({
 
   // Prefetch silencioso das demais categorias em segundo plano para troca instantânea (0ms)
   useEffect(() => {
-    const categoriesToWarm: CatalogCategory[] = ["tv", "game", "book", "actor", "director"];
+    const categoriesToWarm: CatalogCategory[] = ["tv", "anime", "game", "book", "actor", "director"];
     const timer = window.setTimeout(() => {
       for (const cat of categoriesToWarm) {
         const key = `${cat}|top_rated|Todos|all`;
@@ -401,11 +426,13 @@ export function CatalogExplorer({
       ? MOVIE_GENRE_PILLS
       : category === "tv"
         ? TV_GENRE_PILLS
-        : category === "game"
-          ? GAME_GENRE_PILLS
-          : category === "book"
-            ? BOOK_GENRE_PILLS
-            : [];
+        : category === "anime"
+          ? ANIME_GENRE_PILLS
+          : category === "game"
+            ? GAME_GENRE_PILLS
+            : category === "book"
+              ? BOOK_GENRE_PILLS
+              : [];
   const supportsFilters = genrePills.length > 0;
   const hasActiveFilters = genreFilter !== "Todos" || yearFilter !== "all";
 
@@ -462,6 +489,7 @@ export function CatalogExplorer({
   const rouletteCategoryLabel: Record<CatalogCategory, string> = {
     movie: "Filmes",
     tv: "Séries",
+    anime: "Animes",
     game: "Jogos",
     book: "Livros",
     actor: "Atores",

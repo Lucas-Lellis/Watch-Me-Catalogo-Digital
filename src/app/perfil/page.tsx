@@ -19,6 +19,7 @@ import {
   Search,
   Settings2,
   ShieldAlert,
+  Sparkles,
   Star,
   Trash2,
   Tv,
@@ -34,7 +35,7 @@ import {
   type SessionUser,
 } from "@/lib/types";
 
-type DiaryMediaFilter = "all" | "movie" | "tv" | "game" | "book";
+type DiaryMediaFilter = "all" | "movie" | "tv" | "anime" | "game" | "book";
 type DiarySort = "recent" | "rating";
 
 export default function ProfilePage() {
@@ -238,9 +239,10 @@ export default function ProfilePage() {
     }));
     const maxBucket = Math.max(1, ...buckets.map((b) => b.count));
 
-    const byType: Record<"movie" | "tv" | "game" | "book", number> = {
+    const byType: Record<"movie" | "tv" | "anime" | "game" | "book", number> = {
       movie: 0,
       tv: 0,
+      anime: 0,
       game: 0,
       book: 0,
     };
@@ -608,6 +610,10 @@ export default function ProfilePage() {
                 {diaryStats.byType.tv} Séries
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-subtle)] px-2.5 py-1 text-[var(--text-secondary)]">
+                <Sparkles className="h-3 w-3 text-pink-400" />
+                {diaryStats.byType.anime} Animes
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-subtle)] px-2.5 py-1 text-[var(--text-secondary)]">
                 <Gamepad2 className="h-3 w-3 text-purple-400" />
                 {diaryStats.byType.game} Jogos
               </span>
@@ -687,6 +693,7 @@ export default function ProfilePage() {
                     { id: "all", label: "Todos" },
                     { id: "movie", label: "Filmes" },
                     { id: "tv", label: "Séries" },
+                    { id: "anime", label: "Animes" },
                     { id: "game", label: "Jogos" },
                     { id: "book", label: "Livros" },
                   ] as const

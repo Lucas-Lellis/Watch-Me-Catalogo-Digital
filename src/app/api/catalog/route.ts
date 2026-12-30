@@ -5,6 +5,7 @@ import type { CatalogCategory, RankingKind } from "@/lib/types";
 const VALID_CATEGORIES = new Set<CatalogCategory>([
   "movie",
   "tv",
+  "anime",
   "game",
   "book",
   "actor",

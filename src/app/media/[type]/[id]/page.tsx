@@ -8,12 +8,14 @@ import {
   ExternalLink,
   Film,
   Gamepad2,
+  Sparkles,
   Star,
   Tv,
   Tv2,
 } from "lucide-react";
 import { LogDrawer } from "@/components/log-drawer";
 import { MediaCommunitySection } from "@/components/media-community-section";
+import { getJikanAnimeDetail } from "@/lib/anime";
 import { getOpenLibraryBookDetail } from "@/lib/books";
 import { getConsensusBadgeClass } from "@/lib/community-ratings";
 import { getRawgGameDetail } from "@/lib/rawg";
@@ -28,7 +30,13 @@ export default async function MediaDetailPage({
   params: Promise<{ type: string; id: string }>;
 }) {
   const { type, id } = await params;
-  if (type !== "movie" && type !== "tv" && type !== "game" && type !== "book") {
+  if (
+    type !== "movie" &&
+    type !== "tv" &&
+    type !== "anime" &&
+    type !== "game" &&
+    type !== "book"
+  ) {
     notFound();
   }
 
@@ -37,7 +45,9 @@ export default async function MediaDetailPage({
       ? await getRawgGameDetail(id)
       : type === "book"
         ? await getOpenLibraryBookDetail(id)
-        : await getTmdbMediaDetail(type, id);
+        : type === "anime"
+          ? await getJikanAnimeDetail(id)
+          : await getTmdbMediaDetail(type, id);
 
   if (!detail) {
     notFound();
@@ -57,18 +67,24 @@ export default async function MediaDetailPage({
       ? "RAWG / Metacritic"
       : detail.source === "openlibrary"
         ? "Open Library"
-        : detail.source === "tmdb"
-          ? "TMDB"
-          : "Catálogo";
+        : detail.source === "anilist"
+          ? "AniList"
+          : detail.source === "jikan"
+            ? "MyAnimeList"
+            : detail.source === "tmdb"
+              ? "TMDB"
+              : "Catálogo";
 
   const TypeIcon =
     type === "movie"
       ? Film
       : type === "tv"
         ? Tv
-        : type === "game"
-          ? Gamepad2
-          : BookOpen;
+        : type === "anime"
+          ? Sparkles
+          : type === "game"
+            ? Gamepad2
+            : BookOpen;
   const providerHeading =
     type === "game"
       ? "Onde Jogar / Lojas"
@@ -159,7 +175,14 @@ export default async function MediaDetailPage({
               ) : null}
               {detail.seasonsCount ? (
                 <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-xs tabular-nums text-slate-200">
-                  {detail.seasonsCount} {detail.seasonsCount === 1 ? "temporada" : "temporadas"}
+                  {detail.seasonsCount}{" "}
+                  {type === "anime"
+                    ? detail.seasonsCount === 1
+                      ? "episódio"
+                      : "episódios"
+                    : detail.seasonsCount === 1
+                      ? "temporada"
+                      : "temporadas"}
                 </span>
               ) : null}
             </div>

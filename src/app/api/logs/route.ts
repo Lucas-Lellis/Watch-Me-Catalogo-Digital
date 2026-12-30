@@ -9,7 +9,7 @@ import { problemResponse, safeDbErrorResponse } from "@/lib/server/http";
 export const dynamic = "force-dynamic";
 
 const UpsertLogSchema = z.object({
-  mediaType: z.enum(["movie", "tv", "game", "book", "person"]),
+  mediaType: z.enum(["movie", "tv", "anime", "game", "book", "person"]),
   externalId: z.string().trim().min(1).max(64),
   titleSnapshot: z.string().trim().min(1).max(200),
   posterSnapshot: z.string().trim().max(500).nullable().optional(),

@@ -1,8 +1,15 @@
-export type MediaType = "movie" | "tv" | "game" | "book" | "person";
+export type MediaType = "movie" | "tv" | "anime" | "game" | "book" | "person";
 
 export type LogStatus = "completed" | "in_progress" | "backlog" | "dropped";
 
-export type CatalogCategory = "movie" | "tv" | "game" | "book" | "actor" | "director";
+export type CatalogCategory =
+  | "movie"
+  | "tv"
+  | "anime"
+  | "game"
+  | "book"
+  | "actor"
+  | "director";
 
 export type RankingKind = "top_rated" | "popular";
 
@@ -42,7 +49,7 @@ export interface UnifiedMediaItem {
   overview: string | null;
   knownForDepartment?: string | null;
   providers?: string[];
-  source: "tmdb" | "rawg" | "openlibrary" | "curated";
+  source: "tmdb" | "rawg" | "openlibrary" | "jikan" | "anilist" | "curated";
 }
 
 export interface MediaDetail extends UnifiedMediaItem {
@@ -276,6 +283,8 @@ export function getMediaTypeLabel(mediaType: MediaType): string {
       return "Filme";
     case "tv":
       return "Série";
+    case "anime":
+      return "Anime";
     case "game":
       return "Jogo";
     case "book":
