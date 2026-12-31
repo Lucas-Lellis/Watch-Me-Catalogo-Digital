@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { Download, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -12,10 +11,10 @@ interface BeforeInstallPromptEvent extends Event {
 const DISMISSED_KEY = "watchme_pwa_install_dismissed";
 
 export function PwaRegister() {
-  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [showBanner, setShowBanner] = useState(false);
+  const [installRequested, setInstallRequested] = useState(false);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -25,16 +24,14 @@ export function PwaRegister() {
         .catch(() => {});
     }
 
-    const dismissed =
-      typeof window !== "undefined" &&
-      window.sessionStorage.getItem(DISMISSED_KEY) === "1";
+    const wantsInstall = new URLSearchParams(window.location.search).get("install") === "1";
+    setInstallRequested(wantsInstall);
+    if (!wantsInstall) return;
 
     const handleBeforeInstall = (event: Event) => {
       event.preventDefault();
       setDeferredPrompt(event as BeforeInstallPromptEvent);
-      if (!dismissed) {
-        setShowBanner(true);
-      }
+      setShowBanner(true);
     };
 
     const handleAppInstalled = () => {
@@ -50,7 +47,7 @@ export function PwaRegister() {
     };
   }, []);
 
-  if ((pathname !== "/login" && pathname !== "/") || !showBanner || !deferredPrompt) {
+  if (!installRequested || !showBanner || !deferredPrompt) {
     return null;
   }
 
