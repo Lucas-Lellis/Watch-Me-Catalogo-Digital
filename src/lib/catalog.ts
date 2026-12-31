@@ -20,7 +20,7 @@ interface CatalogCacheEntry {
   };
 }
 
-const CATALOG_CACHE_TTL_MS = 2 * 60 * 1000;
+const CATALOG_CACHE_TTL_MS = 10 * 60 * 1000;
 const CATALOG_CACHE_MAX = 80;
 
 const globalForCatalogCache = globalThis as unknown as {

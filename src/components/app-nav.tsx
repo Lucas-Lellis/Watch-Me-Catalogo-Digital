@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Bookmark,
   Compass,
+  Ghost,
   LogIn,
   Moon,
   Sun,
@@ -102,6 +103,15 @@ export function AppNav() {
                 </Link>
               )
             ) : null}
+
+            <a
+              href="https://ghost-hub-three.vercel.app"
+              title="Voltar para o Ghost-Hub"
+              aria-label="Voltar para o Ghost-Hub"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] transition-all hover:border-[#0066FF]/50 hover:bg-[#0066FF]/10 hover:text-[#4d94ff] active:scale-95"
+            >
+              <Ghost className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </a>
 
             <button
               type="button"
