@@ -39,7 +39,6 @@ export const MediaCard = memo(function MediaCard({
 }) {
   const { user, userLogs, upsertUserLog, removeUserLog, toast } = useApp();
   const userLog = userLogs[getUserLogKey(item.mediaType, item.externalId)];
-  const [imgLoaded, setImgLoaded] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [busyAction, setBusyAction] = useState<"backlog" | "fav" | "modal" | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -335,26 +334,15 @@ export const MediaCard = memo(function MediaCard({
     >
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-[var(--surface-subtle)]">
         {item.posterUrl && !imgError ? (
-          <>
-            {!imgLoaded ? (
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 animate-pulse bg-gradient-to-br from-[var(--surface-subtle)] via-[var(--surface-card)] to-[var(--surface-subtle)]"
-              />
-            ) : null}
-            <img
-              src={item.posterUrl}
-              alt={item.title}
-              loading={priority ? "eager" : "lazy"}
-              fetchPriority={priority ? "high" : "auto"}
-              decoding="async"
-              onLoad={() => setImgLoaded(true)}
-              onError={() => setImgError(true)}
-              className={`h-full w-full object-cover transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06] ${
-                imgLoaded ? "opacity-100" : "opacity-0"
-              }`}
-            />
-          </>
+          <img
+            src={item.posterUrl}
+            alt={item.title}
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
+            decoding="async"
+            onError={() => setImgError(true)}
+            className="h-full w-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]"
+          />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
             <TypeIcon className="h-10 w-10 opacity-40" aria-hidden="true" />

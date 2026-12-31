@@ -78,7 +78,7 @@ async function tmdbFetch<T>(path: string, params: Record<string, string> = {}): 
   }
 }
 
-function img(path?: string | null, size = "w500"): string | null {
+function img(path?: string | null, size = "w342"): string | null {
   return path ? `${TMDB_IMG}/${size}${path}` : null;
 }
 

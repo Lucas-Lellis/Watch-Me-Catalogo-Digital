@@ -70,6 +70,10 @@ export default function RootLayout({
       className={`dark ${barlow.variable} ${jetBrainsMono.variable}`}
     >
       <head>
+        <link rel="preconnect" href="https://image.tmdb.org" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://s4.anilist.co" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://media.rawg.io" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://covers.openlibrary.org" crossOrigin="anonymous" />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-dvh antialiased">
