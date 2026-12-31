@@ -70,6 +70,8 @@ export default function RootLayout({
       className={`dark ${barlow.variable} ${jetBrainsMono.variable}`}
     >
       <head>
+        <link rel="preconnect" href="https://ghost-hub-three.vercel.app" />
+        <link rel="prefetch" href="https://ghost-hub-three.vercel.app" />
         <link rel="preconnect" href="https://image.tmdb.org" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://s4.anilist.co" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://media.rawg.io" crossOrigin="anonymous" />
