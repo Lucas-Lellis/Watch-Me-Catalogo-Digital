@@ -567,28 +567,22 @@ export function CatalogExplorer({
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 pt-5 sm:px-6 sm:pt-7">
-      {/* Hero Metal Sapphire 300% com Cursor Spotlight + Busca Global */}
+      {/* Hero Metal Sapphire Compacto com Cursor Spotlight + Busca Global */}
       <section
         onPointerMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
           e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
         }}
-        className="media-hero rounded-3xl p-5 text-white sm:p-7"
+        className="media-hero rounded-3xl p-4 text-white sm:px-6 sm:py-5"
       >
-        <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wider text-sky-200 uppercase backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-              {liveSource
-                ? "Catálogo ao vivo · TMDB, RAWG & Open Library"
-                : "Catálogo Curado · Pronto para TMDB & RAWG"}
-            </span>
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              Descubra, acompanhe e avalie tudo em um só lugar.
+        <div className="relative z-10 flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-lg space-y-1">
+            <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-white sm:text-3xl">
+              Explorar Catálogo
             </h1>
             <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
-              Onde assistir ou jogar no Brasil, melhores de cada categoria e seu diário pessoal com notas e listas.
+              Filmes, séries, animes, jogos e livros — com seu diário, notas e onde assistir.
             </p>
           </div>
 
@@ -608,9 +602,9 @@ export function CatalogExplorer({
                     handleClearSearch();
                   }
                 }}
-                placeholder="Buscar filmes, livros, jogos ou pessoas..."
-                aria-label="Buscar filmes, livros, jogos ou pessoas"
-                className="h-12 w-full rounded-full border border-white/15 bg-white/10 pr-28 pl-10 text-sm text-white placeholder:text-slate-300/80 transition focus:border-[#4d94ff] focus:bg-white/15 focus:outline-none"
+                placeholder="Buscar filmes, séries, animes, jogos ou livros..."
+                aria-label="Buscar filmes, séries, animes, jogos ou livros"
+                className="h-11 w-full rounded-full border border-white/15 bg-white/10 pr-24 pl-10 text-sm text-white placeholder:text-slate-300/80 transition focus:border-[#4d94ff] focus:bg-white/15 focus:outline-none"
               />
               {quickQuery ? (
                 <button
@@ -624,7 +618,7 @@ export function CatalogExplorer({
               ) : null}
               <button
                 type="submit"
-                className="absolute top-1.5 right-1.5 h-9 rounded-full bg-[#0066FF] px-4 text-xs font-extrabold text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.6)] transition hover:bg-[#1a75ff] cursor-pointer"
+                className="absolute top-1.5 right-1.5 h-8 rounded-full bg-[#0066FF] px-3.5 text-xs font-extrabold text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.6)] transition hover:bg-[#1a75ff] cursor-pointer"
               >
                 Buscar
               </button>
