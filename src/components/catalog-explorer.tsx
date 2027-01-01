@@ -190,6 +190,7 @@ export function CatalogExplorer({
   const { user, userLogs, upsertUserLog, toast } = useApp();
   const [category, setCategory] = useState<CatalogCategory>("movie");
   const [ranking, setRanking] = useState<RankingKind>("top_rated");
+  const [sortBy, setSortBy] = useState<"featured" | "rating" | "newest" | "az">("featured");
   const [genreFilter, setGenreFilter] = useState<string>("Todos");
   const [yearFilter, setYearFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<
@@ -434,6 +435,11 @@ export function CatalogExplorer({
   function handleClearFilters() {
     setGenreFilter("Todos");
     setYearFilter("all");
+    setStatusFilter("all");
+    setSortBy("featured");
+    if (activeSearchQuery) {
+      handleClearSearch();
+    }
   }
 
   function handleClearSearch() {
@@ -476,12 +482,18 @@ export function CatalogExplorer({
               ? BOOK_GENRE_PILLS
               : [];
   const supportsFilters = genrePills.length > 0;
-  const hasActiveFilters = genreFilter !== "Todos" || yearFilter !== "all";
+  const hasActiveFilters =
+    genreFilter !== "Todos" ||
+    yearFilter !== "all" ||
+    statusFilter !== "all" ||
+    sortBy !== "featured";
 
   const visibleItems = useMemo(() => {
-    if (!user || statusFilter === "all") return items;
+    let baseList: UnifiedMediaItem[];
 
-    if (
+    if (!user || statusFilter === "all") {
+      baseList = items;
+    } else if (
       statusFilter === "backlog" ||
       statusFilter === "favorites" ||
       statusFilter === "completed"
@@ -500,7 +512,7 @@ export function CatalogExplorer({
         return Boolean(log.isFavorite);
       });
 
-      return matchedLogs.map((log) => {
+      baseList = matchedLogs.map((log) => {
         const key = getUserLogKey(log.mediaType!, log.externalId!);
         const existing = itemsByKey.get(key);
         if (existing) return existing;
@@ -518,14 +530,40 @@ export function CatalogExplorer({
           source: "curated",
         } satisfies UnifiedMediaItem;
       });
+    } else {
+      baseList = items.filter((item) => {
+        const log = userLogs[getUserLogKey(item.mediaType, item.externalId)];
+        if (statusFilter === "hide_completed") return log?.status !== "completed";
+        return true;
+      });
     }
 
-    return items.filter((item) => {
-      const log = userLogs[getUserLogKey(item.mediaType, item.externalId)];
-      if (statusFilter === "hide_completed") return log?.status !== "completed";
-      return true;
-    });
-  }, [items, user, userLogs, statusFilter, category]);
+    if (sortBy === "featured") return baseList;
+
+    const getReleaseTs = (it: UnifiedMediaItem): number => {
+      if (it.releaseDate) {
+        const parsed = Date.parse(it.releaseDate);
+        if (!Number.isNaN(parsed)) return parsed;
+      }
+      if (it.year) {
+        const parsedYear = Number.parseInt(it.year, 10);
+        if (!Number.isNaN(parsedYear)) return Date.UTC(parsedYear, 0, 1);
+      }
+      return -Infinity;
+    };
+
+    const sorted = [...baseList];
+    if (sortBy === "rating") {
+      sorted.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+    } else if (sortBy === "newest") {
+      sorted.sort((a, b) => getReleaseTs(b) - getReleaseTs(a));
+    } else if (sortBy === "az") {
+      sorted.sort((a, b) =>
+        a.title.localeCompare(b.title, "pt-BR", { sensitivity: "base" })
+      );
+    }
+    return sorted;
+  }, [items, user, userLogs, statusFilter, category, sortBy]);
 
   const [rouletteSpinning, setRouletteSpinning] = useState(false);
   const rouletteCategoryLabel: Record<CatalogCategory, string> = {
@@ -866,23 +904,24 @@ export function CatalogExplorer({
       {activeSearchQuery ? (
         <section aria-label="Resultados da busca" className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
+            <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
                 Resultados para &ldquo;{activeSearchQuery}&rdquo;
               </h2>
               {searchResults ? (
-                <p className="text-xs text-[var(--text-muted)]">
-                  {searchResults.total} {searchResults.total === 1 ? "resultado encontrado" : "resultados encontrados"}
-                </p>
+                <span className="inline-flex h-7 items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 font-mono text-xs font-bold tabular-nums text-[var(--text-secondary)]">
+                  {searchResults.total}{" "}
+                  {searchResults.total === 1 ? "título" : "títulos"}
+                </span>
               ) : null}
             </div>
             <button
               type="button"
-              onClick={handleClearSearch}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[var(--accent-primary-border)] hover:text-[var(--text-primary)] cursor-pointer"
+              onClick={handleClearFilters}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#F83A3A]/35 bg-[#F83A3A]/10 px-3.5 text-xs font-bold text-[#F83A3A] transition hover:bg-[#F83A3A]/20 cursor-pointer"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-              Limpar busca
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Limpar filtros
             </button>
           </div>
 
@@ -1262,6 +1301,66 @@ export function CatalogExplorer({
           </button>
         </div>
       )}
+
+      {/* Barra de Ordenação + Contador ao Vivo + Limpar Filtros */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          role="group"
+          aria-label="Ordenar catálogo"
+          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
+        >
+          {(
+            [
+              { id: "featured", label: "Destaque", icon: Sparkles },
+              { id: "rating", label: "Melhor nota", icon: Star },
+              { id: "newest", label: "Mais recentes", icon: Calendar },
+              { id: "az", label: "A–Z", icon: null },
+            ] as const
+          ).map((opt) => {
+            const active = sortBy === opt.id;
+            const OptIcon = opt.icon;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSortBy(opt.id)}
+                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-all cursor-pointer ${
+                  active
+                    ? "border-transparent bg-[#0066FF] text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.55)]"
+                    : "border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--accent-primary-border)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {OptIcon ? <OptIcon className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            aria-live="polite"
+            className="inline-flex h-8 items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 font-mono text-xs font-bold tabular-nums text-[var(--text-secondary)]"
+          >
+            {visibleItems.length} {visibleItems.length === 1 ? "título" : "títulos"}
+          </span>
+
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={() => {
+                handleClearFilters();
+                setOpenMenu(null);
+              }}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#F83A3A]/35 bg-[#F83A3A]/10 px-3 text-xs font-bold text-[#F83A3A] transition hover:bg-[#F83A3A]/20 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Limpar filtros
+            </button>
+          ) : null}
+        </div>
+      </div>
 
       {/* Grid de Cards */}
       {loading ? (

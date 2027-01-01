@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Award,
+  Bookmark,
   BookOpen,
   Crown,
   Film,
@@ -61,6 +62,62 @@ function MediaIcon({ type, className }: { type: MediaType; className?: string })
   return <BookOpen className={className} aria-hidden="true" />;
 }
 
+function CompatibilityRing({ pct }: { pct: number }) {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  const radius = 19;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - clamped / 100);
+  const strokeColor =
+    clamped >= 80 ? "#22C55E" : clamped >= 60 ? "#0066FF" : "#FFB74A";
+  const badgeBg =
+    clamped >= 80
+      ? "rgba(34, 197, 94, 0.1)"
+      : clamped >= 60
+        ? "rgba(0, 102, 255, 0.12)"
+        : "rgba(255, 183, 74, 0.12)";
+
+  return (
+    <div
+      className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
+      style={{ backgroundColor: badgeBg }}
+      aria-label={`Compatibilidade de ${clamped}%`}
+    >
+      <svg
+        viewBox="0 0 46 46"
+        className="h-12 w-12 -rotate-90"
+        aria-hidden="true"
+      >
+        <circle
+          cx="23"
+          cy="23"
+          r={radius}
+          fill="none"
+          stroke="rgba(255,255,255,0.1)"
+          strokeWidth="3.5"
+        />
+        <circle
+          cx="23"
+          cy="23"
+          r={radius}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+          style={{ transition: "stroke-dashoffset 450ms cubic-bezier(0.16, 1, 0.3, 1)" }}
+        />
+      </svg>
+      <span
+        className="absolute font-mono text-xs font-extrabold leading-none tabular-nums"
+        style={{ color: strokeColor }}
+      >
+        {clamped}%
+      </span>
+    </div>
+  );
+}
+
 export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) {
   const { user, userLogs, toast } = useApp();
   const [data, setData] = useState<CommunityHubDto>(initialData);
@@ -68,6 +125,9 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
   const [mediaFilter, setMediaFilter] = useState<FeedMediaFilter>("all");
   const [feedQuery, setFeedQuery] = useState("");
   const [onlyWithReview, setOnlyWithReview] = useState(false);
+  const [onlyBothWant, setOnlyBothWant] = useState(false);
+  const [nightMatchFriendId, setNightMatchFriendId] = useState<string | null>(null);
+  const [showNightMatch, setShowNightMatch] = useState(false);
   const [busyReactionKey, setBusyReactionKey] = useState<string | null>(null);
 
   // Compatibilidade / Match de gosto + "O que ambos querem ver"
@@ -78,7 +138,12 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
       {
         author: { id: string; name: string; avatarColor: string };
         diffs: number[];
-        sharedBacklog: Array<{ mediaType: MediaType; externalId: string; title: string }>;
+        sharedBacklog: Array<{
+          mediaType: MediaType;
+          externalId: string;
+          title: string;
+          posterSnapshot: string | null;
+        }>;
       }
     >();
 
@@ -118,6 +183,7 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
           mediaType: entry.mediaType,
           externalId: entry.externalId,
           title: entry.titleSnapshot,
+          posterSnapshot: entry.posterSnapshot ?? null,
         });
       }
     }
@@ -143,11 +209,60 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
       .slice(0, 4);
   }, [user, userLogs, data.feed]);
 
+  const sharedBacklogItems = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        mediaType: MediaType;
+        externalId: string;
+        title: string;
+        posterSnapshot: string | null;
+        friends: Array<{ id: string; name: string; avatarColor: string }>;
+      }
+    >();
+
+    for (const fm of friendMatches) {
+      if (nightMatchFriendId && fm.author.id !== nightMatchFriendId) continue;
+      for (const item of fm.sharedBacklog) {
+        const key = `${item.mediaType}:${item.externalId}`;
+        const existing = map.get(key);
+        if (existing) {
+          if (!existing.friends.some((f) => f.id === fm.author.id)) {
+            existing.friends.push(fm.author);
+          }
+        } else {
+          map.set(key, {
+            ...item,
+            friends: [fm.author],
+          });
+        }
+      }
+    }
+
+    return Array.from(map.values());
+  }, [friendMatches, nightMatchFriendId]);
+
+  const allSharedBacklogKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const fm of friendMatches) {
+      for (const item of fm.sharedBacklog) {
+        keys.add(`${item.mediaType}:${item.externalId}`);
+      }
+    }
+    return keys;
+  }, [friendMatches]);
+
   const filteredFeed = useMemo(() => {
     const q = feedQuery.trim().toLowerCase();
     return data.feed.filter((item) => {
       if (mediaFilter !== "all" && item.mediaType !== mediaFilter) return false;
       if (onlyWithReview && !item.review?.trim()) return false;
+      if (
+        onlyBothWant &&
+        !allSharedBacklogKeys.has(`${item.mediaType}:${item.externalId}`)
+      ) {
+        return false;
+      }
       if (
         q &&
         !item.titleSnapshot.toLowerCase().includes(q) &&
@@ -157,7 +272,14 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
       }
       return true;
     });
-  }, [data.feed, mediaFilter, onlyWithReview, feedQuery]);
+  }, [
+    data.feed,
+    mediaFilter,
+    onlyWithReview,
+    onlyBothWant,
+    allSharedBacklogKeys,
+    feedQuery,
+  ]);
 
   async function handleReaction(logId: string, reaction: ReviewReactionKind) {
     if (!user) {
@@ -345,62 +467,189 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
 
       {/* Compatibilidade / Match com amigos na Comunidade */}
       {user && friendMatches.length > 0 ? (
-        <section className="media-card shimmer-top shimmer-purple rounded-3xl p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
+        <section className="media-card shimmer-top shimmer-blue rounded-3xl p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
-              <Heart className="h-4 w-4 text-fuchsia-400" aria-hidden="true" />
-              <h2 className="font-display text-sm font-extrabold text-[var(--text-primary)]">
-                Match de Gosto com a Comunidade
-              </h2>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0066FF]/15 text-[#4d94ff]">
+                <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">
+                  Match de Gosto com a Comunidade
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Afinidade baseada nas notas e listas em comum
+                </p>
+              </div>
             </div>
-            <span className="text-[11px] text-[var(--text-muted)]">
-              Baseado nas notas e listas em comum
-            </span>
-          </div>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            {friendMatches.map((fm) => (
-              <div
-                key={fm.author.id}
-                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/75 p-3"
+
+            {allSharedBacklogKeys.size > 0 ? (
+              <button
+                type="button"
+                aria-pressed={showNightMatch}
+                onClick={() => {
+                  setNightMatchFriendId(null);
+                  setShowNightMatch((v) => !v);
+                }}
+                className={`inline-flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-extrabold transition-all cursor-pointer ${
+                  showNightMatch
+                    ? "border-transparent bg-[#0066FF] text-white shadow-[0_8px_22px_-6px_rgba(0,102,255,0.65)]"
+                    : "border-[#0066FF]/45 bg-[#0066FF]/15 text-[var(--accent-primary-text)] hover:bg-[#0066FF] hover:text-white"
+                }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold text-white"
-                      style={{ backgroundColor: fm.author.avatarColor }}
-                    >
-                      {fm.author.name.charAt(0).toUpperCase()}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[var(--text-primary)]">
-                        {fm.author.name}
-                      </p>
-                      <p className="text-[10px] text-[var(--text-muted)]">
-                        {fm.commonRated} em comum
-                      </p>
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>O que ambos querem ver</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 font-mono text-xs font-extrabold leading-none tabular-nums ${
+                    showNightMatch
+                      ? "bg-white/20 text-white"
+                      : "bg-[#0066FF]/20 text-[var(--accent-primary-text)]"
+                  }`}
+                >
+                  {allSharedBacklogKeys.size}
+                </span>
+              </button>
+            ) : null}
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {friendMatches.map((fm) => {
+              const isSelectedFriend =
+                showNightMatch && nightMatchFriendId === fm.author.id;
+              return (
+                <div
+                  key={fm.author.id}
+                  className={`flex flex-col justify-between gap-3 rounded-2xl border p-3.5 transition ${
+                    isSelectedFriend
+                      ? "border-[#0066FF]/60 bg-[#0066FF]/10"
+                      : "border-[var(--border-subtle)] bg-[var(--surface-subtle)]/85 hover:border-[var(--border-strong)]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-display text-xs font-extrabold text-white shadow-sm"
+                        style={{ backgroundColor: fm.author.avatarColor }}
+                      >
+                        {fm.author.name.charAt(0).toUpperCase()}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-display text-sm font-extrabold text-[var(--text-primary)]">
+                          {fm.author.name}
+                        </p>
+                        <p className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                          {fm.commonRated} em comum
+                        </p>
+                      </div>
                     </div>
+                    <CompatibilityRing pct={fm.matchPct} />
                   </div>
-                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-xs font-extrabold text-emerald-400">
-                    {fm.matchPct}%
+
+                  {fm.sharedBacklog.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isSelectedFriend) {
+                          setNightMatchFriendId(null);
+                          setShowNightMatch(false);
+                        } else {
+                          setNightMatchFriendId(fm.author.id);
+                          setShowNightMatch(true);
+                        }
+                      }}
+                      className={`inline-flex h-8 w-full items-center justify-between gap-2 rounded-full border px-3 text-xs font-bold transition cursor-pointer ${
+                        isSelectedFriend
+                          ? "border-transparent bg-[#0066FF] text-white"
+                          : "border-[#0066FF]/35 bg-[#0066FF]/12 text-[var(--accent-primary-text)] hover:border-[#0066FF] hover:bg-[#0066FF]/20"
+                      }`}
+                    >
+                      <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                        <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          {fm.sharedBacklog.length === 1
+                            ? fm.sharedBacklog[0].title
+                            : "O que ambos querem ver"}
+                        </span>
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-xs font-extrabold leading-none tabular-nums ${
+                          isSelectedFriend
+                            ? "bg-white/20 text-white"
+                            : "bg-[#0066FF]/20 text-[var(--accent-primary-text)]"
+                        }`}
+                      >
+                        {fm.sharedBacklog.length}
+                      </span>
+                    </button>
+                  ) : (
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Sem títulos em comum no Quero Ver
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {showNightMatch && sharedBacklogItems.length > 0 ? (
+            <div className="mt-4 rounded-2xl border border-[#0066FF]/30 bg-[#090B0E]/60 p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#4d94ff]" aria-hidden="true" />
+                  <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)]">
+                    Match da Noite · O que ambos querem ver
+                  </h3>
+                  <span className="rounded-full bg-[#0066FF]/20 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#4d94ff]">
+                    {sharedBacklogItems.length}
                   </span>
                 </div>
-                {fm.sharedBacklog.length > 0 ? (
-                  <p className="mt-2 truncate text-[11px] text-[var(--text-secondary)]">
-                    Ambos querem ver:{" "}
-                    <Link
-                      href={getMediaHref(
-                        fm.sharedBacklog[0].mediaType,
-                        fm.sharedBacklog[0].externalId
-                      )}
-                      className="font-bold text-[var(--accent-primary-text)] hover:underline"
-                    >
-                      {fm.sharedBacklog[0].title}
-                    </Link>
-                  </p>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNightMatch(false);
+                    setNightMatchFriendId(null);
+                  }}
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Fechar
+                </button>
               </div>
-            ))}
-          </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {sharedBacklogItems.map((item) => (
+                  <Link
+                    key={`${item.mediaType}:${item.externalId}`}
+                    href={getMediaHref(item.mediaType, item.externalId)}
+                    className="group flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5 transition hover:border-[#0066FF]/55"
+                  >
+                    <div className="h-14 w-10 shrink-0 overflow-hidden rounded-xl bg-[var(--surface-subtle)] ring-1 ring-white/10">
+                      {item.posterSnapshot ? (
+                        <img
+                          src={item.posterSnapshot}
+                          alt={item.title}
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
+                          <MediaIcon type={item.mediaType} className="h-4 w-4" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-display text-sm font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary-text)]">
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
+                        {getMediaTypeLabel(item.mediaType)} · com{" "}
+                        {item.friends.map((f) => f.name.split(" ")[0]).join(", ")}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -496,6 +745,31 @@ export function CommunityHub({ initialData }: { initialData: CommunityHubDto }) 
                 <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                 Só reviews
               </button>
+
+              {allSharedBacklogKeys.size > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setOnlyBothWant((v) => !v)}
+                  aria-pressed={onlyBothWant}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-extrabold transition cursor-pointer ${
+                    onlyBothWant
+                      ? "border-transparent bg-[#22C55E] text-[#090B0E] shadow-[0_6px_16px_-4px_rgba(34,197,94,0.55)]"
+                      : "border-[#22C55E]/40 bg-[#22C55E]/12 text-[#4ade80] hover:border-[#22C55E] hover:bg-[#22C55E]/20"
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>O que ambos querem ver</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 font-mono text-xs font-extrabold leading-none tabular-nums ${
+                      onlyBothWant
+                        ? "bg-black/15 text-[#090B0E]"
+                        : "bg-[#22C55E]/20 text-[#4ade80]"
+                    }`}
+                  >
+                    {allSharedBacklogKeys.size}
+                  </span>
+                </button>
+              ) : null}
             </div>
 
             <div className="relative w-full sm:w-56">
