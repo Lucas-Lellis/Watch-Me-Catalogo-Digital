@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   Bookmark,
   BookOpen,
+  Check,
   CheckCircle2,
   Clock,
   Eye,
@@ -13,6 +14,7 @@ import {
   Gamepad2,
   Heart,
   Loader2,
+  Plus,
   Sparkles,
   Star,
   Tv,
@@ -40,11 +42,84 @@ export const MediaCard = memo(function MediaCard({
   const { user, userLogs, upsertUserLog, removeUserLog, toast } = useApp();
   const userLog = userLogs[getUserLogKey(item.mediaType, item.externalId)];
   const [imgError, setImgError] = useState(false);
-  const [busyAction, setBusyAction] = useState<"backlog" | "fav" | "modal" | null>(null);
+  const [busyAction, setBusyAction] = useState<"backlog" | "fav" | "modal" | "progress" | null>(null);
+  const [justIncremented, setJustIncremented] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [draftStatus, setDraftStatus] = useState<LogStatus>("completed");
   const [draftRating, setDraftRating] = useState<number | null>(null);
   const [draftFavorite, setDraftFavorite] = useState(false);
+
+  const supportsProgress =
+    item.mediaType === "tv" || item.mediaType === "anime" || item.mediaType === "book";
+  const currentProgress = userLog?.progressCurrent ?? 0;
+  const totalProgress = userLog?.progressTotal ?? null;
+  const showProgressBar =
+    Boolean(userLog) &&
+    supportsProgress &&
+    (userLog?.status === "in_progress" || currentProgress > 0);
+
+  async function handleQuickProgressPlusOne(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user || !userLog || busyAction === "progress") return;
+
+    const prevVal = userLog.progressCurrent ?? 0;
+    const nextVal = prevVal + 1;
+    const nextStatus: LogStatus =
+      totalProgress && nextVal >= totalProgress ? "completed" : userLog.status;
+
+    setBusyAction("progress");
+    setJustIncremented(true);
+    window.setTimeout(() => setJustIncremented(false), 900);
+
+    // Optimistic update
+    upsertUserLog(item.mediaType, item.externalId, {
+      ...userLog,
+      mediaType: item.mediaType,
+      externalId: item.externalId,
+      titleSnapshot: item.title,
+      posterSnapshot: item.posterUrl,
+      status: nextStatus,
+      progressCurrent: nextVal,
+      progressTotal: totalProgress,
+      updatedAt: new Date().toISOString(),
+    });
+
+    try {
+      const res = await fetch("/api/logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaType: item.mediaType,
+          externalId: item.externalId,
+          titleSnapshot: item.title,
+          posterSnapshot: item.posterUrl,
+          status: nextStatus,
+          rating: userLog.rating ?? null,
+          review: userLog.review ?? null,
+          isFavorite: userLog.isFavorite ?? false,
+          progressCurrent: nextVal,
+          progressTotal: totalProgress,
+        }),
+      });
+      if (!res.ok) {
+        // Revert optimistic update
+        upsertUserLog(item.mediaType, item.externalId, userLog);
+        toast("Não foi possível atualizar o progresso.", "error");
+        return;
+      }
+      const unit = item.mediaType === "book" ? "Pág" : "Ep";
+      toast(
+        `${item.title}: ${unit} ${nextVal}${totalProgress ? `/${totalProgress}` : ""}`,
+        "success"
+      );
+    } catch {
+      upsertUserLog(item.mediaType, item.externalId, userLog);
+      toast("Não foi possível atualizar o progresso.", "error");
+    } finally {
+      setBusyAction(null);
+    }
+  }
 
   async function handleQuickBacklog(e: React.MouseEvent) {
     e.preventDefault();
@@ -101,6 +176,9 @@ export const MediaCard = memo(function MediaCard({
           rating: json.log.rating,
           review: json.log.review,
           isFavorite: json.log.isFavorite,
+          progressCurrent: userLog?.progressCurrent ?? 0,
+          progressTotal: userLog?.progressTotal ?? null,
+          updatedAt: new Date().toISOString(),
         });
         toast(`Salvo em "${getStatusLabel(item.mediaType, "backlog")}"!`);
       }
@@ -167,6 +245,9 @@ export const MediaCard = memo(function MediaCard({
           rating: json.log.rating,
           review: json.log.review,
           isFavorite: json.log.isFavorite,
+          progressCurrent: userLog?.progressCurrent ?? 0,
+          progressTotal: userLog?.progressTotal ?? null,
+          updatedAt: new Date().toISOString(),
         });
         toast(
           `${getStatusLabel(item.mediaType, json.log.status)}${
@@ -230,6 +311,9 @@ export const MediaCard = memo(function MediaCard({
           rating: json.log.rating,
           review: json.log.review,
           isFavorite: json.log.isFavorite,
+          progressCurrent: userLog?.progressCurrent ?? 0,
+          progressTotal: userLog?.progressTotal ?? null,
+          updatedAt: new Date().toISOString(),
         });
         toast(nextFav ? "Adicionado aos favoritos!" : "Removido dos favoritos.", nextFav ? "success" : "info");
       }
@@ -330,7 +414,7 @@ export const MediaCard = memo(function MediaCard({
       href={href}
       className={`media-card media-card-interactive shimmer-top ${shimmerClass} ${
         statusMeta ? statusMeta.ringClass : ""
-      } group flex flex-col overflow-hidden rounded-[20px] [content-visibility:auto] [contain-intrinsic-size:240px_380px]`}
+      } group flex flex-col overflow-hidden rounded-[22px] [content-visibility:auto] [contain-intrinsic-size:240px_390px]`}
     >
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-[var(--surface-subtle)]">
         {item.posterUrl && !imgError ? (
@@ -341,7 +425,7 @@ export const MediaCard = memo(function MediaCard({
             fetchPriority={priority ? "high" : "auto"}
             decoding="async"
             onError={() => setImgError(true)}
-            className="h-full w-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]"
+            className="h-full w-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
@@ -349,8 +433,8 @@ export const MediaCard = memo(function MediaCard({
           </div>
         )}
 
-        <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/10" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/92 via-black/45 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/12" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/95 via-black/50 to-transparent" />
 
         {item.rating !== null ? (
           <span
@@ -361,18 +445,10 @@ export const MediaCard = memo(function MediaCard({
                   } da comunidade + API)`
                 : "Nota da API"
             }
-            className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border bg-black/85 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-              item.communityVotes && item.communityVotes > 0
-                ? "border-sky-400/55 text-sky-200"
-                : "border-emerald-400/45 text-emerald-300"
-            }`}
+            className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-[#FFB74A]/45 bg-black/85 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#FFB74A] shadow-md"
           >
             <Star
-              className={`h-3 w-3 ${
-                item.communityVotes && item.communityVotes > 0
-                  ? "fill-sky-400 text-sky-400"
-                  : "fill-emerald-400 text-emerald-400"
-              }`}
+              className="h-3 w-3 fill-[#FFB74A] text-[#FFB74A]"
               aria-hidden="true"
             />
             {item.rating.toFixed(1)}
@@ -380,15 +456,17 @@ export const MediaCard = memo(function MediaCard({
         ) : null}
 
         <span
-          className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border bg-black/85 px-2 py-0.5 text-[10px] font-bold ${badgeToneClass}`}
+          className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border bg-black/85 px-2.5 py-0.5 text-xs font-bold ${badgeToneClass}`}
         >
-          <TypeIcon className="h-3 w-3" aria-hidden="true" />
-          {item.subtitle || getMediaTypeLabel(item.mediaType)}
+          <TypeIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="max-w-[90px] truncate">
+            {item.subtitle || getMediaTypeLabel(item.mediaType)}
+          </span>
         </span>
 
         {/* Ações rápidas (Olhinho Já Vi / Quero Ver / Favorito) */}
         {user ? (
-          <div className="absolute top-10 right-2.5 flex flex-col gap-1.5 opacity-95 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+          <div className="absolute top-11 right-2.5 flex flex-col gap-1.5 opacity-95 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
             {item.mediaType !== "person" ? (
               <>
                 <button
@@ -444,7 +522,7 @@ export const MediaCard = memo(function MediaCard({
         {userLog && statusMeta && StatusIcon ? (
           <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-1">
             <span
-              className={`inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-md ${statusMeta.pillClass}`}
+              className={`inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold shadow-md ${statusMeta.pillClass}`}
             >
               <StatusIcon
                 className={`h-3 w-3 shrink-0 ${
@@ -456,16 +534,16 @@ export const MediaCard = memo(function MediaCard({
             </span>
 
             {(userLog.rating !== null || (userLog.isFavorite && item.mediaType !== "person")) ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-black/85 px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-white shadow-md">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-black/85 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-white shadow-md">
                 {userLog.rating !== null ? (
-                  <span className="inline-flex items-center gap-0.5 text-amber-300">
-                    <Star className="h-2.5 w-2.5 fill-amber-300 text-amber-300" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-0.5 text-[#FFB74A]">
+                    <Star className="h-3 w-3 fill-[#FFB74A] text-[#FFB74A]" aria-hidden="true" />
                     {userLog.rating.toFixed(1)}
                   </span>
                 ) : null}
                 {userLog.isFavorite && item.mediaType !== "person" ? (
                   <Heart
-                    className="h-2.5 w-2.5 fill-fuchsia-400 text-fuchsia-400"
+                    className="h-3 w-3 fill-rose-400 text-rose-400"
                     aria-label="Favorito"
                   />
                 ) : null}
@@ -475,12 +553,12 @@ export const MediaCard = memo(function MediaCard({
         ) : null}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-3">
+      <div className="flex flex-1 flex-col justify-between gap-2 p-3">
         <div>
-          <h3 className="font-display line-clamp-2 text-sm font-bold leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent-primary-text)]">
+          <h3 className="font-display line-clamp-2 text-sm font-bold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary-text)]">
             {item.title}
           </h3>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
             {item.year ? <span className="font-mono tabular-nums">{item.year}</span> : null}
             {item.genres[0] ? (
               <>
@@ -490,6 +568,52 @@ export const MediaCard = memo(function MediaCard({
             ) : null}
           </div>
         </div>
+
+        {/* Barra de Progresso + Botão Tátil +1 para Séries, Animes e Livros */}
+        {showProgressBar ? (
+          <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="font-mono text-xs font-bold tabular-nums text-[var(--text-secondary)]">
+                {item.mediaType === "book" ? "Pág" : "Ep"} {currentProgress}
+                {totalProgress ? `/${totalProgress}` : ""}
+              </span>
+              <button
+                type="button"
+                onClick={(e) => void handleQuickProgressPlusOne(e)}
+                disabled={busyAction === "progress"}
+                aria-label={`Avançar +1 ${item.mediaType === "book" ? "página" : "episódio"}`}
+                className={`inline-flex h-6 items-center gap-0.5 rounded-full border px-2 font-mono text-xs font-bold tabular-nums transition-all cursor-pointer active:scale-95 ${
+                  justIncremented
+                    ? "animate-tactile-pop border-[#22C55E]/70 bg-[#22C55E]/20 text-[#22C55E]"
+                    : "border-[#0066FF]/45 bg-[#0066FF]/15 text-[var(--accent-primary-text)] hover:border-[#0066FF] hover:bg-[#0066FF] hover:text-white"
+                }`}
+              >
+                {justIncremented ? (
+                  <Check className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <Plus className="h-3 w-3" aria-hidden="true" />
+                )}
+                <span>1</span>
+              </button>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ease-out ${
+                  totalProgress && currentProgress >= totalProgress
+                    ? "bg-[#22C55E]"
+                    : "bg-[#0066FF]"
+                }`}
+                style={{
+                  width: `${
+                    totalProgress
+                      ? Math.min(100, Math.round((currentProgress / totalProgress) * 100))
+                      : Math.min(100, Math.max(12, currentProgress * 8))
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
       </div>
     </Link>
 
@@ -509,7 +633,7 @@ export const MediaCard = memo(function MediaCard({
             >
               <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary-text)]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary-text)]">
                     Registro rápido
                   </p>
                   <h3 className="truncate font-display text-base font-extrabold text-[var(--text-primary)]">
@@ -575,14 +699,14 @@ export const MediaCard = memo(function MediaCard({
                           key={val}
                           type="button"
                           onClick={() => setDraftRating(active ? null : val)}
-                          className={`inline-flex h-8 items-center justify-center gap-0.5 rounded-full border font-mono text-[11px] font-bold tabular-nums transition cursor-pointer ${
+                          className={`inline-flex h-8 items-center justify-center gap-0.5 rounded-full border font-mono text-xs font-bold tabular-nums transition cursor-pointer ${
                             active
-                              ? "border-amber-400 bg-amber-400/20 text-amber-300"
-                              : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-amber-400/50 hover:text-[var(--text-primary)]"
+                              ? "border-[#FFB74A] bg-[#FFB74A]/20 text-[#FFB74A]"
+                              : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-[#FFB74A]/50 hover:text-[var(--text-primary)]"
                           }`}
                         >
                           <Star
-                            className={`h-2.5 w-2.5 ${active ? "fill-amber-400 text-amber-400" : ""}`}
+                            className={`h-3 w-3 ${active ? "fill-[#FFB74A] text-[#FFB74A]" : ""}`}
                           />
                           {val.toFixed(1)}
                         </button>

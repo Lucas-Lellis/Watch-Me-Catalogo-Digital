@@ -22,6 +22,9 @@ export interface UserLogSummary {
   rating: number | null;
   review?: string | null;
   isFavorite: boolean;
+  progressCurrent?: number;
+  progressTotal?: number | null;
+  updatedAt?: string;
 }
 
 export function getUserLogKey(mediaType: MediaType, externalId: string): string {
@@ -152,6 +155,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
             rating: log.rating,
             review: log.review,
             isFavorite: log.isFavorite,
+            progressCurrent: log.progressCurrent ?? 0,
+            progressTotal: log.progressTotal ?? null,
+            updatedAt: log.updatedAt,
           };
         }
         setUserLogs(next);

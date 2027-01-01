@@ -20,14 +20,28 @@ async function CatalogStream() {
 
 function HomeSkeleton() {
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
-      <div className="h-36 animate-pulse rounded-3xl bg-[var(--surface-card)]" />
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 pt-5 sm:px-6 sm:pt-7">
+      <div className="skeleton-shimmer h-36 rounded-3xl border border-[var(--border-subtle)]" />
+      <div className="flex items-center gap-2 overflow-hidden">
+        {Array.from({ length: 6 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="skeleton-shimmer h-10 w-24 shrink-0 rounded-full border border-[var(--border-subtle)]"
+          />
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         {Array.from({ length: 10 }).map((_, idx) => (
           <div
             key={idx}
-            className="aspect-[2/3] animate-pulse rounded-2xl bg-[var(--surface-card)]"
-          />
+            className="overflow-hidden rounded-[22px] border border-[var(--border-subtle)] bg-[var(--surface-card)]"
+          >
+            <div className="skeleton-shimmer aspect-[2/3] w-full" />
+            <div className="space-y-2 p-3">
+              <div className="skeleton-shimmer h-4 w-4/5 rounded-full" />
+              <div className="skeleton-shimmer h-3 w-1/2 rounded-full" />
+            </div>
+          </div>
         ))}
       </div>
     </div>

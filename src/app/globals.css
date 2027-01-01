@@ -41,6 +41,8 @@
   --status-danger-soft: rgba(248, 58, 58, 0.1);
   --status-danger-text: #dc2626;
 
+  --accent-amber: #ffb74a;
+
   --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.04);
   --shadow-card-hover: 0 14px 34px -12px rgba(0, 0, 0, 0.14);
 }
@@ -80,8 +82,10 @@
   --status-danger-soft: rgba(248, 58, 58, 0.16);
   --status-danger-text: #fca5a5;
 
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 32px -16px rgba(0, 0, 0, 0.72);
-  --shadow-card-hover: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 20px 44px -14px rgba(0, 0, 0, 0.82);
+  --accent-amber: #ffb74a;
+
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 32px -16px rgba(0, 0, 0, 0.72);
+  --shadow-card-hover: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 20px 44px -14px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(0, 102, 255, 0.35), 0 0 28px -8px rgba(0, 102, 255, 0.38);
 }
 
 @theme inline {
@@ -127,20 +131,20 @@ h3 {
   border: 1px solid var(--border-subtle);
   border-radius: 24px;
   box-shadow: var(--shadow-card);
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease, box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease, box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dark .media-card {
-  background: #12161d;
-  border-color: rgba(255, 255, 255, 0.09);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0) 36%), #12161d;
+  border-color: rgba(255, 255, 255, 0.085);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
     0 12px 32px -16px rgba(0, 0, 0, 0.72);
 }
 
 .media-card-interactive:hover {
-  transform: translateY(-3px);
-  border-color: rgba(0, 102, 255, 0.45);
+  transform: translateY(-2px) scale(1.02);
+  border-color: rgba(0, 102, 255, 0.55);
   box-shadow: var(--shadow-card-hover);
 }
 
@@ -271,15 +275,64 @@ h3 {
   animation: page-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+@keyframes section-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-section-in {
+  animation: section-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes tactile-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.16);
+  }
+  75% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-tactile-pop {
+  animation: tactile-pop 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @keyframes skeleton-shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(90deg, var(--surface-subtle) 25%, rgba(148, 163, 184, 0.18) 50%, var(--surface-subtle) 75%);
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+  background: linear-gradient(
+    90deg,
+    var(--surface-subtle) 20%,
+    rgba(148, 163, 184, 0.2) 50%,
+    var(--surface-subtle) 80%
+  );
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+.dark .skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    #12161d 20%,
+    rgba(77, 148, 255, 0.11) 50%,
+    #12161d 80%
+  );
+  background-size: 220% 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

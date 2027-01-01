@@ -86,7 +86,7 @@ export function AppNav() {
                   className="hidden h-9 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] pr-3 pl-1.5 text-xs font-bold text-[var(--text-primary)] transition hover:border-[var(--border-strong)] sm:inline-flex"
                 >
                   <span
-                    className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-white"
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-extrabold text-white"
                     style={{ backgroundColor: user.avatarColor }}
                   >
                     {user.name.charAt(0).toUpperCase()}
@@ -149,7 +149,7 @@ export function AppNav() {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex min-h-[46px] items-center justify-center gap-1.5 rounded-full text-[11px] font-bold transition-all duration-150 active:scale-95 ${
+                className={`relative flex min-h-[46px] items-center justify-center gap-1.5 rounded-full text-xs font-bold transition-all duration-150 active:scale-95 ${
                   active
                     ? "bg-[#0066FF] text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.55)]"
                     : "text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
@@ -163,7 +163,7 @@ export function AppNav() {
           {!user ? (
             <Link
               href="/login"
-              className="relative flex min-h-[46px] items-center justify-center gap-1.5 rounded-full text-[11px] font-bold text-[var(--accent-primary-text)] transition-all duration-150 hover:bg-[var(--surface-subtle)] active:scale-95"
+              className="relative flex min-h-[46px] items-center justify-center gap-1.5 rounded-full text-xs font-bold text-[var(--accent-primary-text)] transition-all duration-150 hover:bg-[var(--surface-subtle)] active:scale-95"
             >
               <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="truncate">Entrar</span>

@@ -17,6 +17,8 @@ import {
   Gamepad2,
   Heart,
   Loader2,
+  Play,
+  Plus,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -185,7 +187,7 @@ export function CatalogExplorer({
   initialHasMore,
   initialLiveSource,
 }: CatalogExplorerProps) {
-  const { user, userLogs, toast } = useApp();
+  const { user, userLogs, upsertUserLog, toast } = useApp();
   const [category, setCategory] = useState<CatalogCategory>("movie");
   const [ranking, setRanking] = useState<RankingKind>("top_rated");
   const [genreFilter, setGenreFilter] = useState<string>("Todos");
@@ -212,7 +214,9 @@ export function CatalogExplorer({
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchResults, setSearchResults] = useState<SearchResults | null>(null);
   const [openMenu, setOpenMenu] = useState<"year" | "genre" | null>(null);
+  const [flashedProgressKey, setFlashedProgressKey] = useState<string | null>(null);
   const filterBarRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const isFirstRender = useRef(true);
   const cacheRef = useRef<
     Map<
@@ -241,14 +245,44 @@ export function CatalogExplorer({
         setOpenMenu(null);
       }
     }
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpenMenu(null);
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+        if (document.activeElement === searchInputRef.current) {
+          setQuickQuery("");
+          setActiveSearchQuery("");
+          setSearchResults(null);
+          setSearchLoading(false);
+          searchInputRef.current?.blur();
+        }
+        return;
+      }
+
+      if (
+        event.key === "/" &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        const isEditable =
+          tag === "input" ||
+          tag === "textarea" ||
+          tag === "select" ||
+          Boolean(target?.isContentEditable);
+        if (!isEditable && searchInputRef.current) {
+          event.preventDefault();
+          searchInputRef.current.focus();
+          searchInputRef.current.select();
+        }
+      }
     }
     document.addEventListener("mousedown", handleOutsideClick);
-    document.addEventListener("keydown", handleEscape);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
-      document.removeEventListener("keydown", handleEscape);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
 
@@ -565,6 +599,85 @@ export function CatalogExplorer({
     }, 220);
   }
 
+  const continueWatchingItems = useMemo(() => {
+    if (!user) return [];
+    return Object.values(userLogs)
+      .filter(
+        (log) =>
+          log.status === "in_progress" &&
+          log.mediaType &&
+          log.mediaType !== "person" &&
+          log.externalId &&
+          log.titleSnapshot
+      )
+      .sort((a, b) => {
+        const ta = a.updatedAt ? Date.parse(a.updatedAt) : 0;
+        const tb = b.updatedAt ? Date.parse(b.updatedAt) : 0;
+        return tb - ta;
+      })
+      .slice(0, 8);
+  }, [user, userLogs]);
+
+  async function handleContinuePlusOne(
+    e: React.MouseEvent,
+    log: (typeof continueWatchingItems)[number]
+  ) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user || !log.mediaType || !log.externalId || !log.titleSnapshot) return;
+
+    const key = getUserLogKey(log.mediaType, log.externalId);
+    const prevVal = log.progressCurrent ?? 0;
+    const nextVal = prevVal + 1;
+    const total = log.progressTotal ?? null;
+    const nextStatus = total && nextVal >= total ? "completed" : log.status;
+
+    setFlashedProgressKey(key);
+    window.setTimeout(() => {
+      setFlashedProgressKey((curr) => (curr === key ? null : curr));
+    }, 900);
+
+    upsertUserLog(log.mediaType, log.externalId, {
+      ...log,
+      status: nextStatus,
+      progressCurrent: nextVal,
+      progressTotal: total,
+      updatedAt: new Date().toISOString(),
+    });
+
+    try {
+      const res = await fetch("/api/logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaType: log.mediaType,
+          externalId: log.externalId,
+          titleSnapshot: log.titleSnapshot,
+          posterSnapshot: log.posterSnapshot ?? null,
+          status: nextStatus,
+          rating: log.rating ?? null,
+          review: log.review ?? null,
+          isFavorite: log.isFavorite ?? false,
+          progressCurrent: nextVal,
+          progressTotal: total,
+        }),
+      });
+      if (!res.ok) {
+        upsertUserLog(log.mediaType, log.externalId, log);
+        toast("Não foi possível atualizar o progresso.", "error");
+        return;
+      }
+      const unit = log.mediaType === "book" ? "Pág" : "Ep";
+      toast(
+        `${log.titleSnapshot}: ${unit} ${nextVal}${total ? `/${total}` : ""}`,
+        "success"
+      );
+    } catch {
+      upsertUserLog(log.mediaType, log.externalId, log);
+      toast("Não foi possível atualizar o progresso.", "error");
+    }
+  }
+
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 pt-5 sm:px-6 sm:pt-7">
       {/* Hero Metal Sapphire Compacto com Cursor Spotlight + Busca Global */}
@@ -574,7 +687,7 @@ export function CatalogExplorer({
           e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
           e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
         }}
-        className="media-hero rounded-3xl p-4 text-white sm:px-6 sm:py-5"
+        className="media-hero animate-section-in rounded-3xl p-4 text-white sm:px-6 sm:py-5"
       >
         <div className="relative z-10 flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-lg space-y-1">
@@ -593,6 +706,7 @@ export function CatalogExplorer({
                 aria-hidden="true"
               />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={quickQuery}
                 onChange={(e) => {
@@ -603,19 +717,27 @@ export function CatalogExplorer({
                   }
                 }}
                 placeholder="Buscar filmes, séries, animes, jogos ou livros..."
-                aria-label="Buscar filmes, séries, animes, jogos ou livros"
-                className="h-11 w-full rounded-full border border-white/15 bg-white/10 pr-24 pl-10 text-sm text-white placeholder:text-slate-300/80 transition focus:border-[#4d94ff] focus:bg-white/15 focus:outline-none"
+                aria-label="Buscar filmes, séries, animes, jogos ou livros (atalho /)"
+                className="h-11 w-full rounded-full border border-white/15 bg-white/10 pr-28 pl-10 text-sm text-white placeholder:text-slate-300/80 transition focus:border-[#4d94ff] focus:bg-white/15 focus:outline-none"
               />
               {quickQuery ? (
                 <button
                   type="button"
                   onClick={handleClearSearch}
                   aria-label="Limpar busca"
-                  className="absolute top-1/2 right-21 -translate-y-1/2 rounded-lg p-1 text-slate-300 transition hover:text-white cursor-pointer"
+                  className="absolute top-1/2 right-21 -translate-y-1/2 rounded-full p-1 text-slate-300 transition hover:bg-white/10 hover:text-white cursor-pointer"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
-              ) : null}
+              ) : (
+                <kbd
+                  aria-hidden="true"
+                  title="Pressione / para buscar"
+                  className="pointer-events-none absolute top-1/2 right-22 hidden -translate-y-1/2 items-center justify-center rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-xs font-bold text-slate-300 sm:inline-flex"
+                >
+                  /
+                </kbd>
+              )}
               <button
                 type="submit"
                 className="absolute top-1.5 right-1.5 h-8 rounded-full bg-[#0066FF] px-3.5 text-xs font-extrabold text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.6)] transition hover:bg-[#1a75ff] cursor-pointer"
@@ -626,6 +748,119 @@ export function CatalogExplorer({
           </form>
         </div>
       </section>
+
+      {/* Continuar Assistindo / Lendo / Jogando */}
+      {!activeSearchQuery && continueWatchingItems.length > 0 ? (
+        <section
+          aria-label="Continuar acompanhando"
+          className="media-card animate-section-in rounded-3xl p-4 sm:p-5"
+          style={{ animationDelay: "50ms" }}
+        >
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0066FF]/15 text-[#4d94ff]">
+                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              </span>
+              <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">
+                Continuar Assistindo
+              </h2>
+              <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[var(--text-muted)]">
+                {continueWatchingItems.length}
+              </span>
+            </div>
+            <Link
+              href="/perfil"
+              className="text-xs font-bold text-[var(--accent-primary-text)] transition hover:underline"
+            >
+              Ver diário
+            </Link>
+          </div>
+
+          <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+            {continueWatchingItems.map((log) => {
+              const key = getUserLogKey(log.mediaType!, log.externalId!);
+              const canStep =
+                log.mediaType === "tv" || log.mediaType === "anime" || log.mediaType === "book";
+              const cur = log.progressCurrent ?? 0;
+              const tot = log.progressTotal ?? null;
+              const flashed = flashedProgressKey === key;
+              const pct = tot
+                ? Math.min(100, Math.round((cur / tot) * 100))
+                : Math.min(100, Math.max(14, cur * 8));
+
+              return (
+                <Link
+                  key={key}
+                  href={`/media/${log.mediaType}/${log.externalId}`}
+                  className="group flex w-[250px] shrink-0 items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-2.5 transition-all hover:border-[#0066FF]/50 hover:bg-[var(--surface-elevated)] sm:w-[270px]"
+                >
+                  <div className="relative h-16 w-11 shrink-0 overflow-hidden rounded-xl bg-[var(--surface-card)] ring-1 ring-inset ring-white/10">
+                    {log.posterSnapshot ? (
+                      <img
+                        src={log.posterSnapshot}
+                        alt={log.titleSnapshot ?? ""}
+                        loading="eager"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
+                        <Film className="h-4 w-4 opacity-50" aria-hidden="true" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-display line-clamp-1 text-sm font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary-text)]">
+                        {log.titleSnapshot}
+                      </p>
+                    </div>
+
+                    {canStep ? (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold tabular-nums text-[var(--text-muted)]">
+                            {log.mediaType === "book" ? "Pág" : "Ep"} {cur}
+                            {tot ? `/${tot}` : ""}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => void handleContinuePlusOne(e, log)}
+                            aria-label={`Avançar +1 em ${log.titleSnapshot}`}
+                            className={`inline-flex h-6 items-center gap-0.5 rounded-full border px-2 font-mono text-xs font-bold tabular-nums transition-all cursor-pointer active:scale-95 ${
+                              flashed
+                                ? "animate-tactile-pop border-[#22C55E]/70 bg-[#22C55E]/20 text-[#22C55E]"
+                                : "border-[#0066FF]/45 bg-[#0066FF]/15 text-[var(--accent-primary-text)] hover:border-[#0066FF] hover:bg-[#0066FF] hover:text-white"
+                            }`}
+                          >
+                            {flashed ? (
+                              <Check className="h-3 w-3" aria-hidden="true" />
+                            ) : (
+                              <Plus className="h-3 w-3" aria-hidden="true" />
+                            )}
+                            <span>1</span>
+                          </button>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full bg-[#0066FF] transition-all duration-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full border border-[#0066FF]/35 bg-[#0066FF]/15 px-2 py-0.5 text-xs font-bold text-[var(--accent-primary-text)]">
+                        {getMediaTypeLabel(log.mediaType!)}
+                      </span>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {/* Resultados da Busca Unificada (inline no Explorar) */}
       {activeSearchQuery ? (
@@ -656,8 +891,14 @@ export function CatalogExplorer({
               {Array.from({ length: 5 }).map((_, i) => (
                 <div
                   key={i}
-                  className="aspect-[2/3] animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]"
-                />
+                  className="overflow-hidden rounded-[22px] border border-[var(--border-subtle)] bg-[var(--surface-card)]"
+                >
+                  <div className="skeleton-shimmer aspect-[2/3] w-full" />
+                  <div className="space-y-2 p-3">
+                    <div className="skeleton-shimmer h-4 w-4/5 rounded-full" />
+                    <div className="skeleton-shimmer h-3 w-1/2 rounded-full" />
+                  </div>
+                </div>
               ))}
             </div>
           ) : searchResults && searchResults.total === 0 ? (
@@ -809,7 +1050,7 @@ export function CatalogExplorer({
                           setYearFilter("all");
                           setOpenMenu(null);
                         }}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                       >
                         <X className="h-3 w-3" />
                         Reinicializar
@@ -890,7 +1131,7 @@ export function CatalogExplorer({
                         setGenreFilter("Todos");
                         setOpenMenu(null);
                       }}
-                      className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] transition hover:text-[var(--text-primary)] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] transition hover:text-[var(--text-primary)] cursor-pointer"
                     >
                       <X className="h-3 w-3" />
                       Reinicializar
@@ -951,9 +1192,13 @@ export function CatalogExplorer({
           </div>
 
           {/* Filtros rápidos do diário + Roleta "O que ver hoje?" */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:items-center sm:justify-between">
             {user ? (
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por status no meu diário">
+              <div
+                className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
+                role="group"
+                aria-label="Filtrar por status no meu diário"
+              >
                 {(
                   [
                     { id: "all", label: "Todos", icon: null },
@@ -971,9 +1216,9 @@ export function CatalogExplorer({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setStatusFilter(chip.id)}
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition cursor-pointer ${
+                      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-all cursor-pointer ${
                         active
-                          ? "border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-text)]"
+                          ? "border-transparent bg-[#0066FF] text-white shadow-[0_6px_16px_-4px_rgba(0,102,255,0.55)]"
                           : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary-border)] hover:text-[var(--text-primary)]"
                       }`}
                     >
@@ -1024,8 +1269,14 @@ export function CatalogExplorer({
           {Array.from({ length: 10 }).map((_, idx) => (
             <div
               key={idx}
-              className="aspect-[2/3] animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]"
-            />
+              className="overflow-hidden rounded-[22px] border border-[var(--border-subtle)] bg-[var(--surface-card)]"
+            >
+              <div className="skeleton-shimmer aspect-[2/3] w-full" />
+              <div className="space-y-2 p-3">
+                <div className="skeleton-shimmer h-4 w-4/5 rounded-full" />
+                <div className="skeleton-shimmer h-3 w-1/2 rounded-full" />
+              </div>
+            </div>
           ))}
         </div>
       ) : visibleItems.length === 0 ? (
@@ -1063,7 +1314,8 @@ export function CatalogExplorer({
         <>
           <section
             aria-label="Resultados do catálogo"
-            className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+            className="animate-section-in grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+            style={{ animationDelay: "90ms" }}
           >
             {visibleItems.map((item, idx) => (
               <MediaCard
@@ -1154,8 +1406,8 @@ export function CatalogExplorer({
               </h3>
 
               {roulettePick.rating !== null ? (
-                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-300">
-                  <Star className="h-3 w-3 fill-emerald-400 text-emerald-400" />
+                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-[#FFB74A]/40 bg-[#FFB74A]/15 px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums text-[#FFB74A]">
+                  <Star className="h-3 w-3 fill-[#FFB74A] text-[#FFB74A]" />
                   {roulettePick.rating.toFixed(1)}
                 </span>
               ) : null}
